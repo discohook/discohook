@@ -817,6 +817,11 @@ export const executeFlow = async (options: {
           break;
         }
         case FlowActionType.SendWebhookMessage: {
+          if (!liveVars.guild) {
+            throw new FlowFailure(
+              "No server was provided to the flow executor.",
+            );
+          }
           const returned = await executeSendWebhookMessage(
             action,
             rest,
@@ -1147,6 +1152,10 @@ const executeSendWebhookMessage = async (
   env: Env,
   debug?: boolean,
 ): Promise<{ webhook: { id: string; token: string }; message: APIMessage }> => {
+  if (!liveVars.guild) {
+    throw new FlowFailure("This action can only be used in servers.");
+  }
+
   let webhook = await db.query.webhooks.findFirst({
     where: (webhooks, { eq, and }) =>
       and(eq(webhooks.platform, "discord"), eq(webhooks.id, action.webhookId)),
@@ -1158,6 +1167,14 @@ const executeSendWebhookMessage = async (
       applicationId: true,
     },
   });
+  // TODO: cross-server flows could be a neat feature. in the future, with
+  // more permission caching, we could allow this if the responsible user has
+  // manage webhooks in the destination channel
+  if (webhook && webhook.discordGuildId !== BigInt(liveVars.guild.id)) {
+    throw new FlowFailure(
+      "The webhook specified in the action is not in the current server.",
+    );
+  }
   if (!webhook || !webhook.token) {
     try {
       const retryWebhook = await getWebhook(
@@ -1190,6 +1207,11 @@ const executeSendWebhookMessage = async (
           });
       }
     } catch {}
+  }
+  if (webhook && webhook.discordGuildId !== BigInt(liveVars.guild.id)) {
+    throw new FlowFailure(
+      "The webhook specified in the action is not in the current server.",
+    );
   }
   if (!webhook || !webhook.token) {
     throw new FlowFailure(
