@@ -104,7 +104,7 @@ export const useMessageSubmissionManager = (
       const id = getQdMessageId(m);
       return !messages[id] || messages[id].enabled;
     });
-    const results: SubmitMessageResult[] = [];
+    const results: Record<string, SubmitMessageResult> = {};
     for (const target of targets) {
       switch (target.type) {
         case TargetType.WebhookProxy:
@@ -130,7 +130,7 @@ export const useMessageSubmissionManager = (
                   message: t("skippedEdit"),
                 },
               };
-              results.push(result);
+              results[id] = result;
               updateMessages({
                 [id]: {
                   result,
@@ -288,7 +288,7 @@ export const useMessageSubmissionManager = (
             updateMessages({
               [id]: { result, enabled: true },
             });
-            results.push(result);
+            results[id] = result;
           }
           break;
         }
@@ -304,7 +304,7 @@ export const useMessageSubmissionManager = (
             updateMessages({
               [id]: { result, enabled: true },
             });
-            results.push(result);
+            results[id] = result;
           }
           break;
         }
@@ -313,8 +313,23 @@ export const useMessageSubmissionManager = (
       }
     }
 
+    setData({
+      ...data,
+      messages: data.messages.map((message) => {
+        if (message._id) {
+          const result = results[message._id];
+          if (result?.status === "success") {
+            return {
+              ...message,
+              reference: result.reference,
+            };
+          }
+        }
+        return message;
+      }),
+    });
+
     setSending(false);
-    return results;
   };
 
   return {

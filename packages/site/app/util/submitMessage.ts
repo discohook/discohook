@@ -28,6 +28,7 @@ export type SubmitMessageResult =
   | {
       status: "success";
       data: APIMessage;
+      reference?: string;
     }
   | {
       status: "error";
@@ -37,16 +38,16 @@ export type SubmitMessageResult =
 export type MinimalTarget =
   | {
       type: TargetType.Webhook;
-      webhook: Pick<APIWebhook, "id" | "token" | "application_id">;
+      webhook: Pick<APIWebhook, "id" | "token" | "application_id" | "guild_id">;
     }
   | {
       type: TargetType.WebhookProxy;
       origin: string;
-      webhook: Pick<APIWebhook, "id" | "token" | "application_id">;
+      webhook: Pick<APIWebhook, "id" | "token" | "application_id" | "guild_id">;
     }
   | {
       type: TargetType.FluxerWebhook;
-      webhook: Pick<FluxerAPIWebhook, "id" | "token">;
+      webhook: Pick<FluxerAPIWebhook, "id" | "token" | "guild_id">;
     };
 
 export const submitMessage = async (
@@ -248,10 +249,16 @@ export const submitMessage = async (
           },
         );
       }
-      return {
-        status: "code" in data ? "error" : "success",
-        data: "code" in data ? (data as unknown as DiscordErrorData) : data,
-      } as SubmitMessageResult;
+      return "code" in data
+        ? {
+            status: "error",
+            data: data as unknown as DiscordErrorData,
+          }
+        : {
+            status: "success",
+            data,
+            reference: `https://discord.com/channels/${webhook.guild_id}/${data.channel_id}/${data.id}`,
+          };
     }
     case TargetType.FluxerWebhook: {
       const { webhook } = target;
@@ -284,11 +291,16 @@ export const submitMessage = async (
         { files: newFiles, attachments: message.data.attachments },
       );
 
-      return {
-        status: "code" in data ? "error" : "success",
-        // not actually DiscordErrorData but roughly compatible
-        data: "code" in data ? (data as unknown as DiscordErrorData) : data,
-      } as SubmitMessageResult;
+      return "code" in data
+        ? {
+            status: "error",
+            // not actually DiscordErrorData but roughly compatible
+            data: data as unknown as DiscordErrorData,
+          }
+        : {
+            status: "success",
+            data: data as unknown as APIMessage,
+          };
     }
     default:
       break;
