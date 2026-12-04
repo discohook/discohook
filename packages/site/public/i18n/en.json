@@ -789,6 +789,7 @@
   "addAnswer": "Add Answer",
   "durationHours": "Duration (hours)",
   "allowMultipleAnswers": "Allow Multiple Answers",
+  "pollTooFewAnswers": "Polls must have at least {{count}} answers.",
   "pollsImmutable": "Polls cannot be edited for existing messages.",
   "selectOneAnswer": "Select one answer",
   "selectOneOrMoreAnswers": "Select one or more answers",

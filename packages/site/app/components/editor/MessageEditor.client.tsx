@@ -1659,7 +1659,8 @@ const StandardMessageEditor: React.FC<MessageEditorChildProps> = ({
                   label: t("addPoll"),
                   icon: "Chart_Bar_Horizontal_01",
                   value: "poll",
-                  disabled: !!message.data.poll,
+                  // Discord does not allow polls to be added to existing messages
+                  disabled: !!message.data.poll || !!message.reference,
                 },
               ]}
               onValueChange={(value) => {

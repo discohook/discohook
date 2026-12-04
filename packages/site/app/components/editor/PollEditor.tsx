@@ -12,13 +12,19 @@ import { InfoBox } from "../InfoBox";
 import { TextInput } from "../TextInput";
 import { PopoutEmojiPicker } from "./EmojiPicker";
 
+/** Discord requires between 2 and 10 answers */
+export const MIN_POLL_ANSWERS = 2;
+export const MAX_POLL_ANSWERS = 10;
+/** Poll duration is in hours, up to 32 days */
+export const MAX_POLL_DURATION_HOURS = 768;
+
 export const createEmptyPollAnswer = (): RESTAPIPoll["answers"][number] => ({
   poll_media: { text: "" },
 });
 
 export const createEmptyPoll = (): RESTAPIPoll => ({
   question: { text: "" },
-  answers: [createEmptyPollAnswer()],
+  answers: Array.from({ length: MIN_POLL_ANSWERS }, createEmptyPollAnswer),
 });
 
 const PollAnswerEditor = ({
@@ -83,7 +89,7 @@ const PollAnswerEditor = ({
           </button>
           <button
             type="button"
-            className={answersCount >= 10 ? "hidden" : undefined}
+            className={answersCount >= MAX_POLL_ANSWERS ? "hidden" : undefined}
             title={t("copy")}
             disabled={disabled}
             onClick={onDuplicate}
@@ -93,7 +99,7 @@ const PollAnswerEditor = ({
           <button
             type="button"
             title={t("deleteAnswer")}
-            className={answersCount <= 1 ? "hidden" : undefined}
+            className={answersCount <= MIN_POLL_ANSWERS ? "hidden" : undefined}
             disabled={disabled}
             onClick={onDelete}
           >
@@ -218,6 +224,11 @@ export const PollEditor: React.FC<{
               {t("pollsImmutable")}
             </InfoBox>
           ) : null}
+          {poll.answers.length < MIN_POLL_ANSWERS ? (
+            <InfoBox severity="yellow" icon="Triangle_Warning">
+              {t("pollTooFewAnswers", { count: MIN_POLL_ANSWERS })}
+            </InfoBox>
+          ) : null}
           <TextInput
             label={t("pollQuestion")}
             className="w-full"
@@ -262,12 +273,12 @@ export const PollEditor: React.FC<{
                   updatePoll({ ...poll });
                 }}
                 onDuplicate={() => {
-                  if (poll.answers.length >= 10) return;
+                  if (poll.answers.length >= MAX_POLL_ANSWERS) return;
                   poll.answers.splice(index + 1, 0, structuredClone(answer));
                   updatePoll({ ...poll });
                 }}
                 onDelete={() => {
-                  if (poll.answers.length <= 1) return;
+                  if (poll.answers.length <= MIN_POLL_ANSWERS) return;
                   poll.answers.splice(index, 1);
                   updatePoll({ ...poll });
                 }}
@@ -276,11 +287,11 @@ export const PollEditor: React.FC<{
             <div>
               <Button
                 onClick={() => {
-                  if (poll.answers.length >= 10) return;
+                  if (poll.answers.length >= MAX_POLL_ANSWERS) return;
                   poll.answers.push(createEmptyPollAnswer());
                   updatePoll({ ...poll });
                 }}
-                disabled={disabled || poll.answers.length >= 10}
+                disabled={disabled || poll.answers.length >= MAX_POLL_ANSWERS}
               >
                 {t("addAnswer")}
               </Button>
@@ -292,7 +303,7 @@ export const PollEditor: React.FC<{
               className="w-full md:w-36"
               type="number"
               min={1}
-              max={32}
+              max={MAX_POLL_DURATION_HOURS}
               step={1}
               placeholder="24"
               disabled={disabled}
@@ -305,7 +316,10 @@ export const PollEditor: React.FC<{
                   duration:
                     value === "" || !Number.isFinite(parsed)
                       ? undefined
-                      : Math.min(32, Math.max(1, Math.trunc(parsed))),
+                      : Math.min(
+                          MAX_POLL_DURATION_HOURS,
+                          Math.max(1, Math.trunc(parsed)),
+                        ),
                 });
               }}
             />
