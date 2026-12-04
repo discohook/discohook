@@ -57,8 +57,11 @@ const PollAnswerEditor = ({
             className="my-auto ltr:me-2 rtl:ms-2 transition-transform ltr:group-data-[panel-open]/poll-answer-trigger:rotate-90 rtl:group-data-[panel-open]/poll-answer-trigger:-rotate-90"
           />
           <span className="truncate">
-            {`Answer ${index + 1}`}
-            {previewText ? ` - ${previewText}` : ""}
+            {previewText
+              ? t("pollAnswerN_text", {
+                  replace: { n: index + 1, text: previewText },
+                })
+              : t("pollAnswerN", { replace: { n: index + 1 } })}
           </span>
         </Collapsible.Trigger>
         <div className="ms-auto my-auto shrink-0 space-x-2.5 text-lg rtl:space-x-reverse">
@@ -89,7 +92,7 @@ const PollAnswerEditor = ({
           </button>
           <button
             type="button"
-            title="Delete Answer"
+            title={t("deleteAnswer")}
             className={answersCount <= 1 ? "hidden" : undefined}
             disabled={disabled}
             onClick={onDelete}
@@ -188,14 +191,14 @@ export const PollEditor: React.FC<{
             className="me-2 transition-transform group-data-[panel-open]/poll-trigger:rotate-90"
           />
           <p className="truncate">
-            Poll
+            {t("poll")}
             {previewText ? ` - ${previewText}` : ""}
           </p>
         </Collapsible.Trigger>
         <div className="ms-auto shrink-0 text-xl">
           <button
             type="button"
-            title="Delete Poll"
+            title={t("deletePoll")}
             disabled={disabled}
             onClick={() => {
               message.data.poll = undefined;
@@ -210,13 +213,13 @@ export const PollEditor: React.FC<{
         className={twJoin(collapsibleStyles.editorPanel, "pt-2")}
       >
         <div className="space-y-2">
-          {disabled && (
+          {disabled ? (
             <InfoBox severity="blue" icon="Info">
-              Polls cannot be edited for existing messages.
+              {t("pollsImmutable")}
             </InfoBox>
-          )}
+          ) : null}
           <TextInput
-            label="Question"
+            label={t("pollQuestion")}
             className="w-full"
             maxLength={300}
             required
@@ -243,36 +246,30 @@ export const PollEditor: React.FC<{
                 disabled={disabled}
                 cache={cache}
                 onUpdate={(updatedAnswer) => {
-                  const answers = [...poll.answers];
-                  answers.splice(index, 1, updatedAnswer);
-                  updatePoll({ ...poll, answers });
+                  poll.answers.splice(index, 1, updatedAnswer);
+                  updatePoll({ ...poll });
                 }}
                 onMoveUp={() => {
                   if (index === 0) return;
-                  const answers = [...poll.answers];
-                  answers.splice(index, 1);
-                  answers.splice(index - 1, 0, answer);
-                  updatePoll({ ...poll, answers });
+                  poll.answers.splice(index, 1);
+                  poll.answers.splice(index - 1, 0, answer);
+                  updatePoll({ ...poll });
                 }}
                 onMoveDown={() => {
                   if (index === poll.answers.length - 1) return;
-                  const answers = [...poll.answers];
-                  answers.splice(index, 1);
-                  answers.splice(index + 1, 0, answer);
-                  updatePoll({ ...poll, answers });
+                  poll.answers.splice(index, 1);
+                  poll.answers.splice(index + 1, 0, answer);
+                  updatePoll({ ...poll });
                 }}
                 onDuplicate={() => {
                   if (poll.answers.length >= 10) return;
-                  const answers = [...poll.answers];
-                  answers.splice(index + 1, 0, structuredClone(answer));
-                  updatePoll({ ...poll, answers });
+                  poll.answers.splice(index + 1, 0, structuredClone(answer));
+                  updatePoll({ ...poll });
                 }}
                 onDelete={() => {
                   if (poll.answers.length <= 1) return;
-                  updatePoll({
-                    ...poll,
-                    answers: poll.answers.filter((_, i) => i !== index),
-                  });
+                  poll.answers.splice(index, 1);
+                  updatePoll({ ...poll });
                 }}
               />
             ))}
@@ -280,20 +277,18 @@ export const PollEditor: React.FC<{
               <Button
                 onClick={() => {
                   if (poll.answers.length >= 10) return;
-                  updatePoll({
-                    ...poll,
-                    answers: [...poll.answers, createEmptyPollAnswer()],
-                  });
+                  poll.answers.push(createEmptyPollAnswer());
+                  updatePoll({ ...poll });
                 }}
                 disabled={disabled || poll.answers.length >= 10}
               >
-                Add Answer
+                {t("addAnswer")}
               </Button>
             </div>
           </div>
           <div className="flex items-end gap-2">
             <TextInput
-              label="Duration (hours)"
+              label={t("durationHours")}
               className="w-full md:w-36"
               type="number"
               min={1}
@@ -316,7 +311,7 @@ export const PollEditor: React.FC<{
             />
             <div className="mb-1">
               <Checkbox
-                label="Allow Multiple Answers"
+                label={t("allowMultipleAnswers")}
                 checked={poll.allow_multiselect ?? false}
                 disabled={disabled}
                 onCheckedChange={(checked) => {

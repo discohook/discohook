@@ -28,7 +28,7 @@ import { FileAttachment } from "./FileAttachment";
 import { Gallery } from "./Gallery";
 import { Markdown } from "./Markdown";
 import { MessageDivider } from "./MessageDivider.client";
-import { Poll } from "./Poll";
+import { Poll } from "./poll";
 
 export enum AuthorType {
   /** A user. */
@@ -493,7 +493,7 @@ export const Message: React.FC<{
             )}
             {!!message.poll && (
               <div className="mt-1">
-                <Poll poll={message.poll} />
+                <Poll t={t} poll={message.poll} />
               </div>
             )}
             {embeds.length > 0 && !flags.has(MessageFlags.SuppressEmbeds) && (
