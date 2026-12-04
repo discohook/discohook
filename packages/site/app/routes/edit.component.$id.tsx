@@ -73,6 +73,7 @@ import type {
 } from "~/types/QueryData";
 import { TargetType } from "~/types/QueryData-raw";
 import { useCache } from "~/util/cache/CacheManager";
+import type { ComponentPath } from "~/util/componentTree";
 import {
   MAX_ACTION_ROW_WIDTH,
   MAX_TOTAL_COMPONENTS,
@@ -115,7 +116,7 @@ interface KVComponentEditorState {
     name: string;
     avatar: string | null;
   };
-  path?: number[];
+  path?: ComponentPath;
 }
 
 export const loader = async ({ request, context, params }: LoaderArgs) => {
@@ -744,7 +745,7 @@ const IndividualActionRowComponentChild = ({
       )}
     >
       <div className="flex p-2 h-full w-full my-auto truncate disabled:animate-pulse">
-        <div className="ltr:mr-2 rtl:ml-2 my-auto w-6 h-6 shrink-0">
+        <div className="me-2 my-auto w-6 h-6 shrink-0">
           {child.type === ComponentType.Button ? (
             <div
               className={twJoin(
@@ -787,7 +788,7 @@ const IndividualActionRowComponentChild = ({
           {previewText || t(`component.${child.type}`)}
         </p>
       </div>
-      <div className="ltr:ml-auto rtl:mr-auto text-lg space-x-2.5 rtl:space-x-reverse my-auto shrink-0 p-2 pl-0">
+      <div className="ms-auto text-lg space-x-2.5 rtl:space-x-reverse my-auto shrink-0 p-2 pl-0">
         <button
           type="button"
           className={!isLiveComponent || actionsBar.up === null ? "hidden" : ""}
@@ -880,7 +881,7 @@ const AddRowPromptButton = ({
 };
 
 // This probably shouldn't be its own function
-const isSectionAccessory = (data: Data, path: number[]): boolean => {
+const isSectionAccessory = (data: Data, path: ComponentPath): boolean => {
   const first = data.components[path[0]];
   if (first?.type === ComponentType.Container) {
     const second = first.components[path[1]];
@@ -900,7 +901,7 @@ const MoveComponentButton = ({
   setData,
 }: {
   t: TFunction;
-  path: number[];
+  path: ComponentPath;
   siblings: APIComponentInMessageActionRow[];
   component: APIComponentInMessageActionRow;
   data: Data;
@@ -960,9 +961,9 @@ export const getActionRowComponentPath = (
   draft?: boolean,
 ): {
   found: APIComponentInMessageActionRow;
-  path: number[];
+  path: ComponentPath;
 } => {
-  let compPath: number[] = [];
+  let compPath: ComponentPath = [];
   let absoluteI = -1;
   let resultComponent: APIComponentInMessageActionRow | undefined;
   for (const row of components) {
@@ -1080,7 +1081,7 @@ export const getActionRowComponentPath = (
 // Modified from bot/src/commands/components/delete.tsx extractComponentByPath
 export const replaceComponentByPath = (
   allComponents: APIMessageTopLevelComponent[],
-  path: number[],
+  path: ComponentPath,
   replacement: APIComponentInMessageActionRow | null,
 ) => {
   // let parent: APIContainerComponent | undefined;
@@ -1217,8 +1218,8 @@ export default () => {
   // TODO: use this to reduce "flicker" when opening/closing modal
   // const [editingFlowOpen, setEditingFlowOpen] = useState(false);
   const [editingFlow, setEditingFlow] = useState<EditingFlowData | undefined>();
-  // const [initialPath, setInitialPath] = useState<number[]>();
-  const [path, setPath] = useState<number[]>([0, 0]);
+  // const [initialPath, setInitialPath] = useState<ComponentPath>();
+  const [path, setPath] = useState<ComponentPath>([0, 0]);
 
   const [data, setData] = useReducer(
     (current: Data, newData: Partial<Data>) => {
@@ -1300,7 +1301,7 @@ export default () => {
                 ),
               )}
               alt={editingMeta.user.name}
-              className="rounded-full my-auto ltr:mr-2 rtl:ml-2 h-10 w-10"
+              className="rounded-full my-auto me-2 size-10"
             />
             <div className="my-auto">
               <p className="text-gray-500 font-medium text-sm">
@@ -1408,7 +1409,7 @@ export default () => {
                           <summary className="group-open/top:mb-2 transition-[margin] marker:content-none marker-none flex text-gray-600 dark:text-gray-400 font-semibold cursor-default select-none px-4">
                             <CoolIcon
                               icon="Chevron_Right"
-                              className="group-open/top:rotate-90 ltr:mr-2 rtl:ml-2 my-auto transition-transform"
+                              className="group-open/top:rotate-90 me-2 my-auto transition-transform"
                             />
                             <span className="my-auto">
                               {t(`componentN.${row.type}`, {
@@ -1419,7 +1420,7 @@ export default () => {
                             {isActionRow(row) && row.components.length === 0 ? (
                               <button
                                 type="button"
-                                className="ltr:ml-auto rtl:mr-auto my-auto"
+                                className="ms-auto my-auto"
                                 onClick={() => {
                                   data.components.splice(i, 1);
                                   setData({});

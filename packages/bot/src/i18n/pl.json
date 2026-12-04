@@ -2,8 +2,42 @@
     "commands": {
         "_options": {
             "webhook": {
-                "name": "webhook"
+                "name": "webhook",
+                "description": "Docelowy webhook"
+            },
+            "filter-channel": {
+                "description": "Kanał służący do filtrowania wyników autouzupełniania",
+                "name": "kanał-filtrowania"
             }
+        },
+        "buttons": {
+            "options": {
+                "add": {
+                    "name": "dodaj",
+                    "options": {
+                        "channel": {
+                            "description": "Kanał, w którym znajduje się wiadomość, dla wyników autouzupełniania.",
+                            "name": "kanał"
+                        },
+                        "message": {
+                            "name": "wiadomość",
+                            "description": "Dodaj komponent do tej wiadomości. Link wiadomości zostanie zaakceptowany tutaj"
+                        }
+                    },
+                    "description": "Dodaj komponent"
+                },
+                "edit": {
+                    "name": "edytuj",
+                    "description": "Edytuj Komponent",
+                    "options": {
+                        "message": {
+                            "name": "wiadomość"
+                        }
+                    }
+                }
+            },
+            "name": "guziki",
+            "description": "Dodaj, usuń i zarządzaj komponentami (przyciski/listy)"
         }
     }
 }

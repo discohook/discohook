@@ -4,19 +4,15 @@ import { Field } from "@base-ui/react/field";
 import { REST } from "@discordjs/rest";
 import {
   type APIGuild,
-  type APIGuildMember,
-  type APIUser,
   ButtonStyle,
   ComponentType,
   RESTJSONErrorCodes,
-  UserFlags,
   WebhookType,
 } from "discord-api-types/v10";
 import {
   type BitFlagResolvable,
   PermissionFlags,
   PermissionsBitField,
-  UserFlagsBitField,
 } from "discord-bitflag";
 import { getDate } from "discord-snowflake";
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
@@ -49,11 +45,10 @@ import { GenericPreviewComponentInActionRow } from "~/components/preview/ActionR
 import {
   actionableMentionStyle,
   codeStyle,
-  type FeatureConfig,
   linkClassName,
   Markdown,
 } from "~/components/preview/Markdown";
-import { UsernameBadge } from "~/components/preview/Message.client";
+import { bioMarkdownFeatures, ProfilePreview } from "~/components/profile";
 import { Prose } from "~/components/Prose";
 import { TabHeader, TabsWindow } from "~/components/tabs";
 import { TextArea } from "~/components/TextArea";
@@ -211,252 +206,6 @@ type Tab = (typeof tabValues)[number];
 const flowEventsDetails: Record<number, { icon: CoolIconsGlyph }> = {
   0: { icon: "User_Add" },
   1: { icon: "User_Remove" },
-};
-
-const bioMarkdownFeatures: FeatureConfig = {
-  paragraphs: true,
-  breaks: true,
-  text: true,
-  customEmojis: true,
-  unicodeEmojis: true,
-  autoLinks: true,
-  italic: true,
-  bold: true,
-  underline: true,
-  strikethrough: true,
-  channelMentions: true,
-  guildSectionMentions: true,
-  commandMentions: true, // sort of? they are parsed but not clickable
-  blockQuotes: true,
-  inlineCode: true, // block code is sort of supported but not properly
-  spoilers: true,
-  timestamps: true,
-};
-
-export const ProfilePreview = ({
-  t,
-  user,
-  member,
-  avatarURL: overrideAvatarURL,
-  bannerURL: overrideBannerURL,
-  cache,
-  setAvatarObjectURL,
-  setBannerObjectURL,
-}: {
-  t: TFunction;
-  user: Pick<
-    APIUser,
-    | "id"
-    | "username"
-    | "global_name"
-    | "discriminator"
-    | "avatar"
-    | "banner"
-    | "bot"
-    | "public_flags"
-  >;
-  member?: Pick<APIGuildMember, "nick" | "avatar" | "banner"> & {
-    guild_id: string;
-    bio?: string | null;
-  };
-  avatarURL?: string;
-  bannerURL?: string;
-  cache?: CacheManager;
-  setAvatarObjectURL?: (url: string | null) => void;
-  setBannerObjectURL?: (url: string | null) => void;
-}) => {
-  const flags = new UserFlagsBitField(BigInt(user.public_flags ?? 0));
-
-  const bannerURL =
-    overrideBannerURL ??
-    (member?.banner
-      ? cdn.guildMemberBanner(member.guild_id, user.id, member.banner, {
-          size: 512,
-        })
-      : user.banner
-        ? cdn.banner(user.id, user.banner)
-        : undefined);
-
-  const avatarBorderClassName =
-    "box-border border-4 border-white dark:border-gray-800";
-  const avatarClassName = twJoin("rounded-full size-20", avatarBorderClassName);
-  return (
-    <div
-      dir="ltr" // discord doesn't support RTL
-      className={twJoin(
-        "rounded-lg w-64 shadow-lg bg-white dark:bg-gray-800",
-        "box-border gap-2 pb-2 flex flex-col overflow-hidden",
-        "border border-border-normal dark:border-border-normal-dark",
-      )}
-    >
-      <div
-        id="profile-banner"
-        className={twJoin(
-          "bg-gray-100 dark:bg-gray-900",
-          "bg-cover bg-center w-full rounded-t-lg relative",
-          bannerURL ? "h-[6.5rem]" : "h-14",
-        )}
-        style={{
-          backgroundImage: bannerURL ? `url(${bannerURL})` : "",
-        }}
-      >
-        {setBannerObjectURL ? (
-          <>
-            <input
-              name="banner"
-              hidden
-              readOnly
-              type="file"
-              accept="image/png,image/jpeg,image/gif,image/webp"
-              onChange={(e) => {
-                const files = e.currentTarget.files;
-                if (!files) return;
-
-                const file = files[0];
-                if (!file.type.startsWith("image/")) {
-                  e.currentTarget.value = "";
-                  return;
-                }
-
-                setBannerObjectURL(URL.createObjectURL(file));
-              }}
-            />
-            <button
-              type="button"
-              className="absolute inset-0 w-full h-full box-border rounded-t-lg bg-black/50 opacity-0 hover:opacity-100 transition-opacity"
-              onClick={() => {
-                const el = document.querySelector<HTMLInputElement>(
-                  "#profile-banner>input",
-                );
-                el?.click();
-              }}
-            />
-          </>
-        ) : null}
-      </div>
-      <div className="px-4">
-        <div className="flex flex-row">
-          {/* Negative top margin should be half of the avatar height */}
-          <Avatar.Root id="profile-avatar" className="-mt-10 relative">
-            {overrideAvatarURL ? (
-              <Avatar.Image
-                src={overrideAvatarURL}
-                className={twJoin(avatarClassName, "object-cover")}
-              />
-            ) : member?.avatar ? (
-              <Avatar.Image
-                {...cdnImgAttributes(128, (size) =>
-                  cdn.guildMemberAvatar(
-                    member.guild_id,
-                    user.id,
-                    // biome-ignore lint/style/noNonNullAssertion: above
-                    member.avatar!,
-                    { size },
-                  ),
-                )}
-                className={avatarClassName}
-              />
-            ) : user.avatar ? (
-              <Avatar.Image
-                {...cdnImgAttributes(128, (size) =>
-                  // biome-ignore lint/style/noNonNullAssertion: above
-                  cdn.avatar(user.id, user.avatar!, { size }),
-                )}
-                className={avatarClassName}
-              />
-            ) : null}
-            <Avatar.Fallback>
-              <img
-                // force default avatar; it's probably cached
-                src={getUserAvatar({
-                  discordUser: {
-                    id: BigInt(user.id),
-                    avatar: null,
-                    discriminator: user.discriminator,
-                  },
-                })}
-                alt=""
-                className={avatarClassName}
-              />
-            </Avatar.Fallback>
-            {setAvatarObjectURL ? (
-              <>
-                <input
-                  name="avatar"
-                  hidden
-                  readOnly
-                  type="file"
-                  accept="image/png,image/jpeg,image/gif,image/webp"
-                  onChange={(e) => {
-                    const files = e.currentTarget.files;
-                    if (!files) return;
-
-                    const file = files[0];
-                    if (!file.type.startsWith("image/")) {
-                      e.currentTarget.value = "";
-                      return;
-                    }
-
-                    setAvatarObjectURL(URL.createObjectURL(file));
-                  }}
-                />
-                <button
-                  type="button"
-                  className={twJoin(
-                    "absolute inset-0 w-full h-full rounded-full bg-black/50 opacity-0 hover:opacity-100 transition-opacity",
-                    avatarBorderClassName,
-                  )}
-                  onClick={() => {
-                    const el = document.querySelector<HTMLInputElement>(
-                      "#profile-avatar>input",
-                    );
-                    el?.click();
-                  }}
-                />
-              </>
-            ) : null}
-          </Avatar.Root>
-        </div>
-        <div id="profile-name">
-          <div className="flex flex-row gap-1">
-            <p className="text-xl font-bold leading-[1.2] break-words overflow-y-hidden max-h-[4.5rem]">
-              {member?.nick || user.global_name || user.username}
-            </p>
-            {user.bot ? (
-              <UsernameBadge
-                label={t("badge.app")}
-                verified={flags.has(UserFlags.VerifiedBot)}
-                className="self-center"
-              />
-            ) : null}
-          </div>
-          <p className="whitespace-normal break-all text-sm font-normal leading-[1.125rem]">
-            {user.username}
-            {user.discriminator === "0" ? "" : `#${user.discriminator}`}
-          </p>
-        </div>
-        <div id="profile-bio" className="mt-2">
-          {member?.bio ? (
-            <div className="text-sm [--font-size:0.875rem] whitespace-pre-line">
-              <Markdown
-                content={member.bio}
-                cache={cache}
-                features={bioMarkdownFeatures}
-              />
-            </div>
-          ) : (
-            <p className="italic text-muted dark:text-muted-dark text-sm leading-5">
-              {t(
-                member?.bio === "" || member?.bio === null
-                  ? "bioDefault"
-                  : "bioWriteOnly",
-              )}
-            </p>
-          )}
-        </div>
-      </div>
-    </div>
-  );
 };
 
 interface ProfileFormData {
@@ -1035,7 +784,7 @@ export default () => {
                 </p>
                 <Button
                   discordstyle={ButtonStyle.Secondary}
-                  className="mb-auto ltr:ml-auto rtl:mr-auto"
+                  className="mb-auto ms-auto"
                   disabled={webhooksForced || webhooksFetcher.state !== "idle"}
                   onClick={() =>
                     webhooksFetcher
@@ -1069,7 +818,7 @@ export default () => {
                               {...cdnImgAttributes(64, (size) =>
                                 webhookAvatarUrl(webhook, { size }),
                               )}
-                              className="rounded-full my-auto w-10 h-10 ltr:mr-4 rtl:ml-4"
+                              className="rounded-full my-auto size-10 me-4"
                               alt={webhook.name}
                             />
                             <div className="truncate my-auto">
@@ -1081,7 +830,7 @@ export default () => {
                                   {webhook.applicationId ===
                                     discordApplicationId && (
                                     <span
-                                      className="ltr:ml-1 rtl:mr-1 inline-block"
+                                      className="ms-1 inline-block"
                                       title={t("createdByDiscohook")}
                                     >
                                       <CoolIcon
@@ -1102,7 +851,7 @@ export default () => {
                                 })}
                               </p>
                             </div>
-                            <div className="ltr:ml-auto rtl:mr-auto ltr:pl-2 rtl:pr-2 my-auto flex gap-2 text-xl">
+                            <div className="ms-auto ps-2 my-auto flex gap-2 text-xl">
                               <CoolIcon
                                 icon={open ? "Chevron_Down" : "Chevron_Right"}
                                 rtl={open ? "Chevron_Down" : "Chevron_Left"}
@@ -1121,7 +870,7 @@ export default () => {
                           // Not sure if I like the fading look more than the uniform pulse
                           // style={{ opacity: 1 - i / a.length }}
                         >
-                          <div className="bg-gray-400 dark:bg-gray-500 rounded-full my-auto w-10 h-10 ltr:mr-4 rtl:ml-4" />
+                          <div className="bg-gray-400 dark:bg-gray-500 rounded-full my-auto size-10 me-4" />
                           <div className="my-auto">
                             <div className="bg-gray-400 dark:bg-gray-500 rounded-full h-4 w-20" />
                             <div className="bg-gray-400 dark:bg-gray-500 rounded-full h-3 w-28 mt-0.5" />
@@ -1154,7 +903,7 @@ export default () => {
                   />
                 </Button>
                 <Button
-                  className="ltr:ml-auto rtl:mr-auto"
+                  className="ms-auto"
                   discordstyle={ButtonStyle.Secondary}
                   onClick={() => {
                     const p = page + 1;
@@ -1996,7 +1745,7 @@ export default () => {
                   <span>{t(`triggerEvent.${openTrigger.event}`)}</span>
                 </div>
                 <div className="rounded-lg p-4 border border-black/10 dark:border-[#44454B] flex">
-                  <div className="grow ltr:mr-2 rtl:ml-2">
+                  <div className="grow me-2">
                     <p className="font-normal text-base mb-1">
                       {t("createTrigger.when")}
                     </p>
@@ -2130,7 +1879,7 @@ export default () => {
                   </p>
                   <Button
                     onClick={() => setCreatingTrigger(true)}
-                    className="mb-auto ltr:ml-auto rtl:mr-auto"
+                    className="mb-auto ms-auto"
                   >
                     {t("newTrigger")}
                   </Button>

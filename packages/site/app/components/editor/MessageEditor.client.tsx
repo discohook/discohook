@@ -7,7 +7,11 @@ import {
   ComponentType,
   MessageFlags,
 } from "discord-api-types/v10";
-import { MessageFlagsBitField } from "discord-bitflag";
+import {
+  AttachmentFlags,
+  AttachmentFlagsBitField,
+  MessageFlagsBitField,
+} from "discord-bitflag";
 import { useEffect, useMemo, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Link } from "react-router";
@@ -22,16 +26,15 @@ import type { CodeGeneratorProps } from "~/modals/CodeGeneratorModal";
 import type { EditingComponentData } from "~/modals/ComponentEditModal";
 import type { JsonEditorProps } from "~/modals/JsonEditorModal";
 import type { Target } from "~/modals/MessageSendModal";
-import {
-  Modal,
-  ModalFooter,
-  type ModalProps,
-  PlainModalHeader,
-} from "~/modals/Modal";
+import { Modal, ModalFooter, type ModalProps } from "~/modals/Modal";
 import type { SetDraftFile } from "~/modals/UploadFileModal";
 import { type DraftFile, getQdMessageId } from "~/routes/_index";
 import type { TFunction } from "~/types/i18next";
-import { type QueryData, ZodQueryDataMessage } from "~/types/QueryData";
+import {
+  type QueryData,
+  WithKey,
+  ZodQueryDataMessage,
+} from "~/types/QueryData";
 import { type APIAttachment, TargetType } from "~/types/QueryData-raw";
 import type {
   CacheManager,
@@ -64,7 +67,7 @@ import {
 import { useSafeFetcher } from "~/util/loader";
 import { experimentEnabled, useLocalStorage } from "~/util/localstorage";
 import { getMessageDisplayName } from "~/util/message";
-import { copyText, fileSize, randomString } from "~/util/text";
+import { copyText, fileSize, getStableKey, randomString } from "~/util/text";
 import { Button } from "../Button";
 import { ButtonSelect } from "../ButtonSelect";
 import { Checkbox } from "../Checkbox";
@@ -79,7 +82,7 @@ import { TextArea } from "../TextArea";
 import { TextInput } from "../TextInput";
 import { ActionRowEditor } from "./ActionRowEditor";
 import { AutoTopLevelComponentEditor } from "./ContainerEditor";
-import { DragArea } from "./DragArea";
+import { TopLevelDropSlot, TopLevelEmptyDropSlot } from "./DragArea";
 import {
   DetectGifUrlFooter,
   EmbedEditor,
@@ -360,10 +363,10 @@ const AttachmentEditModal = (
   };
 
   return (
-    <Modal {...restProps}>
-      <PlainModalHeader>
-        {attachment ? transformFileName(attachment.filename) : "File"}
-      </PlainModalHeader>
+    <Modal
+      title={attachment ? transformFileName(attachment.filename) : "File"}
+      {...restProps}
+    >
       {error}
       {draft ? (
         <div className="flex flex-wrap-reverse md:flex-nowrap">
@@ -400,9 +403,19 @@ const AttachmentEditModal = (
               <Checkbox
                 label={t("markSpoiler")}
                 onCheckedChange={(checked) => {
-                  setDraft({ ...draft, spoiler: checked });
+                  const flags = new AttachmentFlagsBitField(
+                    BigInt(draft.flags ?? 0),
+                  );
+                  flags.set(AttachmentFlags.IsSpoiler, checked);
+                  setDraft({ ...draft, flags: Number(flags.value) });
                 }}
-                checked={!!draft.spoiler}
+                checked={
+                  draft.flags
+                    ? new AttachmentFlagsBitField(draft.flags).has(
+                        AttachmentFlags.IsSpoiler,
+                      )
+                    : false
+                }
               />
             </div>
           </div>
@@ -411,6 +424,9 @@ const AttachmentEditModal = (
               file={draft}
               className="max-h-32 sm:max-h-60 w-max mx-auto object-contain"
             />
+            <p className="text-sm text-muted dark:text-muted-dark text-end">
+              {fileSize(draft.size, 1)}
+            </p>
             {/* couldn't get this looking how i wanted */}
             {/* {draft.url && !draft.url.startsWith("blob:") ? (
               <button
@@ -530,11 +546,11 @@ const AttachmentUploadedModal = (
   const { uploaded, ...restProps } = props;
 
   const [draft, setDraft] = useState(name);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: fire on name change, nothing else
   useEffect(() => setDraft(name), [name]);
 
   return (
-    <Modal {...restProps}>
-      <PlainModalHeader>File Uploaded</PlainModalHeader>
+    <Modal title="File Uploaded" {...restProps}>
       {uploaded ? (
         <p>
           Your message has been updated to use the direct URL to the file rather
@@ -881,7 +897,7 @@ const MessageAttachmentsSection = ({
   allowNewFiles?: boolean;
   noFilesMessage?: string;
 }) => {
-  const flags = new MessageFlagsBitField(BigInt(message.data.flags ?? "0"));
+  const mFlags = new MessageFlagsBitField(BigInt(message.data.flags ?? "0"));
   const attachments = message.data.attachments ?? [];
   const withMissingFiles = attachments.filter(
     (a) =>
@@ -932,6 +948,11 @@ const MessageAttachmentsSection = ({
           )}
         >
           {attachments.map((attachment, i) => {
+            const aFlags = new AttachmentFlagsBitField(
+              BigInt(attachment.flags ?? 0),
+            );
+            const isSpoiler = aFlags.has(AttachmentFlags.IsSpoiler);
+
             const isPreviewable =
               !!attachment.url &&
               !!attachment.content_type &&
@@ -1002,7 +1023,7 @@ const MessageAttachmentsSection = ({
                       />
                     </div>
                   )}
-                  {attachment.spoiler ? (
+                  {isSpoiler ? (
                     <div className="absolute inset-0 w-full flex backdrop-blur-2xl rounded-lg">
                       <div className="rounded-full px-3 py-0.5 bg-black/60 m-auto">
                         <p className="whitespace-nowrap uppercase font-semibold text-sm">
@@ -1073,7 +1094,7 @@ const MessageAttachmentsSection = ({
                       className="text-muted dark:text-muted-dark"
                       title={t("attachmentIsThumbnail")}
                     />
-                  ) : flags.has(MessageFlags.IsVoiceMessage) &&
+                  ) : mFlags.has(MessageFlags.IsVoiceMessage) &&
                     isAudioType(attachment.content_type) ? (
                     <CoolIcon
                       icon="Phone"
@@ -1127,11 +1148,12 @@ const MessageAttachmentsSection = ({
                       missingFile ? "hidden" : undefined,
                     )}
                     onClick={() => {
-                      attachment.spoiler = !attachment.spoiler;
+                      aFlags.set(AttachmentFlags.IsSpoiler, !isSpoiler);
+                      attachment.flags = Number(aFlags.value);
                       setData({ ...data });
                     }}
                   >
-                    <CoolIcon icon={attachment.spoiler ? "Hide" : "Show"} />
+                    <CoolIcon icon={isSpoiler ? "Hide" : "Show"} />
                   </button>
                   <button
                     type="button"
@@ -1267,7 +1289,7 @@ const StandardMessageEditor: React.FC<MessageEditorChildProps> = ({
   );
   const channels = cache
     ? webhookTargets
-        .map((w) => cache.channel.get(w.webhook.channel_id))
+        .map((w) => cache.channel.get(w.webhook.channel_id ?? ""))
         .filter((c): c is ResolvableAPIChannel => !!c)
     : [];
 
@@ -1535,9 +1557,8 @@ const StandardMessageEditor: React.FC<MessageEditorChildProps> = ({
             )}
             {message.data.embeds.map((embed, ei) => (
               <EmbedEditor
-                key={`edit-message-${id}-embed-${ei}`}
+                key={getStableKey(embed)}
                 message={message}
-                messageIndex={i}
                 embed={embed}
                 embedIndex={ei}
                 data={data}
@@ -1591,12 +1612,13 @@ const StandardMessageEditor: React.FC<MessageEditorChildProps> = ({
             ) : null}
             <div className="space-y-1">
               {onlyActionRows(message.data.components).map((row, ri) => (
-                <div key={`edit-message-${id}-row-${ri}`}>
+                <div key={getStableKey(row as WithKey<typeof row>)}>
                   <ActionRowEditor
                     message={message}
                     component={row}
                     parent={undefined}
                     index={ri}
+                    path={[ri]}
                     data={data}
                     setData={setData}
                     cache={cache}
@@ -1819,7 +1841,7 @@ const ComponentMessageEditor: React.FC<MessageEditorChildProps> = ({
   // );
   const channels = cache
     ? webhookTargets
-        .map((w) => cache.channel.get(w.webhook.channel_id))
+        .map((w) => cache.channel.get(w.webhook.channel_id ?? ""))
         .filter((c): c is ResolvableAPIChannel => !!c)
     : [];
 
@@ -1999,18 +2021,22 @@ const ComponentMessageEditor: React.FC<MessageEditorChildProps> = ({
         )}
         <div className="space-y-1">
           {components.map((component, i) => {
-            const key = `${mid}-top-${i}`;
+            const key = getStableKey(component);
             return (
-              // biome-ignore lint/a11y/noStaticElementInteractions: we can't nest all this in a button
-              <div
-                key={`top-level-component-${i}`}
-                className="relative"
-                onDragOver={() => drag?.setFocusKey(key)}
-                onDragExit={() => drag?.setFocusKey(undefined)}
+              <TopLevelDropSlot
+                key={key}
+                drag={drag}
+                dropKey={key}
+                destParentType={undefined}
+                onDrop={(isAfter) => {
+                  drag?.end();
+                  drag?.onDrop?.(mid, { path: [isAfter ? i + 1 : i] });
+                }}
               >
                 <AutoTopLevelComponentEditor
                   message={message}
                   index={i}
+                  path={[i]}
                   data={data}
                   setData={setData}
                   cache={cache}
@@ -2024,23 +2050,20 @@ const ComponentMessageEditor: React.FC<MessageEditorChildProps> = ({
                   drag={drag}
                   open
                 />
-                <DragArea
-                  visible={drag?.isFocused(key) ?? false}
-                  position={
-                    !drag?.data || drag.data.parentType
-                      ? "bottom"
-                      : i < drag.data.index
-                        ? "top"
-                        : "bottom"
-                  }
-                  onDrop={() => {
-                    drag?.end();
-                    drag?.onDrop?.(mid, { path: [i] });
-                  }}
-                />
-              </div>
+              </TopLevelDropSlot>
             );
           })}
+          {components.length === 0 && (
+            <TopLevelEmptyDropSlot
+              drag={drag}
+              dropKey={`${mid}-top-empty`}
+              destParentType={undefined}
+              onDrop={() => {
+                drag?.end();
+                drag?.onDrop?.(mid, { path: [0] });
+              }}
+            />
+          )}
         </div>
         <div className="flex space-x-2 rtl:space-x-reverse">
           <div>

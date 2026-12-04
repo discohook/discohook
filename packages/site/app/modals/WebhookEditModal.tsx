@@ -1,5 +1,4 @@
 import { calculateUserDefaultAvatarIndex } from "@discordjs/rest";
-import { Form, Link } from "react-router";
 import {
   ButtonStyle,
   type RESTError,
@@ -9,6 +8,7 @@ import {
 } from "discord-api-types/v10";
 import { useEffect, useMemo, useReducer, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
+import { Form, Link } from "react-router";
 import { z } from "zod/v3";
 import { zx } from "zodix";
 import { Button } from "~/components/Button";
@@ -40,7 +40,7 @@ import type {
   TargetKey,
   TargetMap,
 } from "./MessageSendModal";
-import { Modal, ModalFooter, type ModalProps, PlainModalHeader } from "./Modal";
+import { Modal, ModalFooter, type ModalProps } from "./Modal";
 
 export const TargetEditModal = (
   props: ModalProps & {
@@ -130,7 +130,8 @@ export const TargetEditModal = (
   );
 
   return (
-    (<Modal
+    <Modal
+      title={t("editWebhook")}
       {...props}
       setOpen={(o) => {
         props.setOpen(o);
@@ -140,7 +141,6 @@ export const TargetEditModal = (
         }
       }}
     >
-      <PlainModalHeader>{t("editWebhook")}</PlainModalHeader>
       {error}
       {uploadedAvatarSize !== null &&
       // https://developer.apple.com/forums/thread/701895 cites "500K", but I
@@ -343,7 +343,7 @@ export const TargetEditModal = (
                   />
                 ) : cache ? (
                   // @ts-expect-error
-                  (<div style={{ "--font-size": "1rem" }}>
+                  <div style={{ "--font-size": "1rem" }}>
                     {
                       // Don't resolve the channel unnecessarily
                       props.open && (
@@ -370,7 +370,7 @@ export const TargetEditModal = (
                         ]}
                       />
                     </p>
-                  </div>)
+                  </div>
                 ) : (
                   <p>ID: {target.webhook?.channel_id}</p>
                 )}
@@ -389,7 +389,6 @@ export const TargetEditModal = (
           </Button>
           {computed?.secret ? (
             <Button
-              className="ms-2"
               discordstyle={ButtonStyle.Secondary}
               onClick={(e) =>
                 cycleCopyText(
@@ -406,6 +405,6 @@ export const TargetEditModal = (
           ) : null}
         </ModalFooter>
       </Form>
-    </Modal>)
+    </Modal>
   );
 };

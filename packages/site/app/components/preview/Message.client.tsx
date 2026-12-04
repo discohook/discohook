@@ -1,5 +1,5 @@
-import { Avatar } from "@base-ui-components/react/avatar";
-import { Tooltip } from "@base-ui-components/react/tooltip";
+import { Avatar } from "@base-ui/react/avatar";
+import { Tooltip } from "@base-ui/react/tooltip";
 import type { APIEmbedImage, APIWebhook } from "discord-api-types/v10";
 import {
   MessageFlags,
@@ -17,6 +17,7 @@ import type { LinkEmbedStrategy, QueryData } from "~/types/QueryData";
 import { TargetType, type APIEmbed } from "~/types/QueryData-raw";
 import type { CacheManager } from "~/util/cache/CacheManager";
 import { cdn, isComponentsV2 } from "~/util/discord";
+import type { TFunction } from "~/types/i18next";
 import type { Settings } from "~/util/localstorage";
 import { PostChannelIcon } from "../icons/channel";
 import { SilentMessageIcon } from "../icons/message";
@@ -64,18 +65,20 @@ export const getAuthorType = (
   return AuthorType.Webhook;
 };
 
+interface UsernameBadgeProps {
+  label: string;
+  verified?: boolean;
+  className?: string;
+}
+
 export const UsernameBadge = ({
   label,
   verified,
   className,
-}: {
-  label: string;
-  verified?: boolean;
-  className?: string;
-}) => (
+}: UsernameBadgeProps) => (
   <span
     className={twMerge(
-      "font-semibold align-top ml-1 mt-[0.3em] text-[0.75rem] rounded bg-blurple text-white items-center inline-flex px-[0.275rem] h-[0.9375rem]",
+      "font-semibold align-top ltr:ml-1 rtl:mr-1 mt-[0.3em] text-[0.75rem] rounded bg-blurple text-white items-center inline-flex px-[0.275rem] h-[0.9375rem]",
       className,
     )}
   >
@@ -83,7 +86,7 @@ export const UsernameBadge = ({
       <Svg
         width={16}
         height={16}
-        className="w-[0.9375rem] h-[0.9375rem] -ml-1 inline-block"
+        className="w-[0.9375rem] h-[0.9375rem] ltr:-ml-1 rtl:-mr-1 inline-block"
       >
         <path
           fill="currentColor"
@@ -97,14 +100,21 @@ export const UsernameBadge = ({
   </span>
 );
 
-const SilentMessageBadge = () => (
-  <Tooltip.Provider delay={0}>
+const BadgeTooltip = ({
+  tooltip,
+  delay = 0,
+  triggerClassName = "",
+  children,
+}: {
+  tooltip: string;
+  delay?: number;
+  triggerClassName?: string;
+  children: React.ReactNode;
+}) => (
+  <Tooltip.Provider delay={delay}>
     <Tooltip.Root>
-      <Tooltip.Trigger
-        aria-label="This is a @silent message."
-        className="m-0 inline-flex h-4 w-4 shrink-0 items-center justify-center border-0 bg-transparent p-0 align-middle leading-none text-inherit appearance-none"
-      >
-        <SilentMessageIcon />
+      <Tooltip.Trigger aria-label={tooltip} className={triggerClassName}>
+        {children}
       </Tooltip.Trigger>
       <Tooltip.Portal>
         <Tooltip.Positioner
@@ -147,12 +157,40 @@ const SilentMessageBadge = () => (
                 />
               </svg>
             </Tooltip.Arrow>
-            <p className="text-sm font-medium">This is a @silent message.</p>
+            <p className="text-sm font-medium">{tooltip}</p>
           </Tooltip.Popup>
         </Tooltip.Positioner>
       </Tooltip.Portal>
     </Tooltip.Root>
   </Tooltip.Provider>
+);
+
+export const UsernameBadgeWithTooltip = ({
+  tooltip,
+  delay = 0,
+  triggerClassName = "",
+  ...badgeProps
+}: UsernameBadgeProps & {
+  tooltip: string;
+  delay?: number;
+  triggerClassName?: string;
+}) => (
+  <BadgeTooltip
+    tooltip={tooltip}
+    delay={delay}
+    triggerClassName={triggerClassName}
+  >
+    <UsernameBadge {...badgeProps} />
+  </BadgeTooltip>
+);
+
+const SilentMessageBadge = ({ t }: { t: TFunction }) => (
+  <BadgeTooltip
+    tooltip={t("silentMessageNote")}
+    triggerClassName="m-0 inline-flex size-4 shrink-0 items-center justify-center border-0 bg-transparent p-0 align-middle leading-none text-inherit appearance-none"
+  >
+    <SilentMessageIcon />
+  </BadgeTooltip>
 );
 
 export const Message: React.FC<{
@@ -289,8 +327,7 @@ export const Message: React.FC<{
         // Show forum header when there is a thread name OR there is a
         // thread ID and post thumbnail file (thus editing the starter
         // message)
-        message.thread_name ||
-        (!!threadId && !!threadThumbnailFile) ? (
+        message.thread_name || (!!threadId && !!threadThumbnailFile) ? (
           <div>
             <div className="flex">
               <div className="shrink-0">
@@ -336,7 +373,7 @@ export const Message: React.FC<{
             {showProfile ? (
               <Avatar.Root className="block mr-3 cursor-pointer active:translate-y-px">
                 <Avatar.Image
-                  className="rounded-full h-10 w-10 hover:shadow-lg"
+                  className="rounded-full size-10 hover:shadow-lg"
                   src={avatarUrl}
                   alt={username}
                 />
@@ -369,7 +406,7 @@ export const Message: React.FC<{
               </span>
               {isSilent && (
                 <span className="ml-1">
-                  <SilentMessageBadge />
+                  <SilentMessageBadge t={t} />
                 </span>
               )}
             </p>
@@ -381,7 +418,7 @@ export const Message: React.FC<{
           >
             {messageDisplay === "compact" && (
               <h3 className="flex gap-0.5 items-center">
-                <div className="inline text-base ">
+                <div className="inline text-base">
                   <span className="mr-1 h-5 break-words align-baseline font-medium text-[11px] leading-[22px] text-[#5C5E66] dark:text-[#949BA4]">
                     <span className="cursor-default">
                       {(date ?? new Date()).toLocaleTimeString(undefined, {
@@ -393,13 +430,13 @@ export const Message: React.FC<{
                   {compactAvatars && (
                     <Avatar.Root className="contents">
                       <Avatar.Image
-                        className="inline-block rounded-full h-4 w-4 mr-1 -mt-1 ml-[0.1em] cursor-pointer active:translate-y-px"
+                        className="inline-block rounded-full size-4 mr-1 -mt-1 ml-[0.1em] cursor-pointer active:translate-y-px"
                         src={avatarUrl}
                         alt={username}
                       />
                       <Avatar.Fallback>
                         <img
-                          className="inline-block rounded-full h-4 w-4 mr-1 -mt-1 ml-[0.1em] cursor-pointer active:translate-y-px"
+                          className="inline-block rounded-full size-4 mr-1 -mt-1 ml-[0.1em] cursor-pointer active:translate-y-px"
                           src={cdn.defaultAvatar(0)}
                           alt={username}
                         />
@@ -417,7 +454,7 @@ export const Message: React.FC<{
                     </span>
                   </span>
                 </div>
-                {isSilent && <SilentMessageBadge />}
+                {isSilent && <SilentMessageBadge t={t} />}
               </h3>
             )}
             {message.content && (
@@ -486,7 +523,12 @@ export const Message: React.FC<{
                 )}
               >
                 <div className="w-full">
-                  <div className="flex flex-col items-stretch max-w-[min(600px,_100%)] gap-y-1.5 w-fit overflow-hidden">
+                  <div
+                    className={twMerge(
+                      "flex flex-col items-stretch max-w-[min(600px,_100%)] w-fit overflow-hidden",
+                      isComponentsV2(message) ? "gap-y-2" : "gap-y-1.5",
+                    )}
+                  >
                     {message.components.map((component, i) => (
                       <AutoTopLevelComponentPreview
                         key={`top-level-component-${i}`}

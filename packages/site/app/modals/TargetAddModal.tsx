@@ -1,4 +1,3 @@
-import { Link } from "react-router";
 import {
   type APIWebhook,
   ButtonStyle,
@@ -6,8 +5,16 @@ import {
   WebhookType,
 } from "discord-api-types/v10";
 import { getDate } from "discord-snowflake";
-import { type ReactNode, useEffect, useReducer, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from "react";
 import { Trans, useTranslation } from "react-i18next";
+import { Link } from "react-router";
 import { twJoin } from "tailwind-merge";
 import { apiUrl, BRoutes } from "~/api/routing";
 import type { ApiGetCurrentUserMemberships } from "~/api/v1/users.@me.memberships";
@@ -15,22 +22,28 @@ import { AsyncGuildSelect } from "~/components/AsyncGuildSelect";
 import { Button } from "~/components/Button";
 import { useError } from "~/components/Error";
 import { CoolIcon } from "~/components/icons/CoolIcon";
-import { FluxerLogo } from "~/components/icons/Logo";
+import { FluxerLogo, WebhookProxyLogo } from "~/components/icons/Logo";
 import { linkClassName } from "~/components/preview/Markdown";
+import { UsernameBadgeWithTooltip } from "~/components/preview/Message.client";
+import { ProfilePreview } from "~/components/profile";
 import { RadioishBox } from "~/components/Radio";
 import { TextInput } from "~/components/TextInput";
-import { ProfilePreview } from "~/routes/s.$guildId";
 import type { FluxerAPIWebhookWithoutUser } from "~/types/fluxer";
 import type { TFunction } from "~/types/i18next";
 import { TargetType } from "~/types/QueryData-raw";
 import type { CacheManager } from "~/util/cache/CacheManager";
-import { FLUXER_WEBHOOK_URL_RE, WEBHOOK_URL_RE } from "~/util/constants";
+import { FLUXER_WEBHOOK_URL_RE, WEBHOOK_PATH_RE } from "~/util/constants";
 import {
   cdnImgAttributes,
   DISCORD_BOT_TOKEN_RE,
   getWebhook,
   webhookAvatarUrl,
 } from "~/util/discord";
+import {
+  type DiscordWebhookProxySchema,
+  getAlternateHostConfiguration,
+  getAltHostName,
+} from "~/util/discord/alt-hosts";
 import { fluxerWebhookAvatarUrl, getFluxerWebhook } from "~/util/fluxer";
 import { useApiLoader, useSafeFetcher } from "~/util/loader";
 import { useLocalStorage } from "~/util/localstorage";
@@ -43,7 +56,7 @@ import type { loader as ApiGetGuildChannels } from "../api/v1/guilds.$guildId.ch
 import type { loader as ApiGetGuildWebhooks } from "../api/v1/guilds.$guildId.webhooks";
 import type { loader as ApiGetGuildWebhookToken } from "../api/v1/guilds.$guildId.webhooks.$webhookId.token";
 import { getTargetKey, type Target, type TargetMap } from "./MessageSendModal";
-import { Modal, type ModalProps, PlainModalHeader } from "./Modal";
+import { Modal, type ModalProps } from "./Modal";
 
 interface GenericListedTargetInfo {
   name: string;
@@ -62,6 +75,7 @@ export const getGenericTargetInfo = (
 ): GenericListedTargetInfo => {
   switch (target.type) {
     case TargetType.Webhook:
+    case TargetType.WebhookProxy:
       return {
         name: target.webhook.name ?? "Webhook",
         avatar: cdnImgAttributes(64, (size) =>
@@ -94,6 +108,33 @@ export const getGenericTargetInfo = (
   }
 };
 
+export const ProxyDisclaimerBadge = ({
+  t,
+  origin,
+}: {
+  t: TFunction;
+  origin: string;
+}) => {
+  const name = getAltHostName(origin);
+  const host = useMemo(() => {
+    try {
+      return new URL(origin).host;
+    } catch {
+      return origin;
+    }
+  }, [origin]);
+  return (
+    <UsernameBadgeWithTooltip
+      label={t("badge.proxy")}
+      className="ltr:ml-0 rtl:mr-0 mt-0 flex"
+      triggerClassName="ms-1 self-center"
+      tooltip={t("proxyDisclaimer", {
+        replace: { platform: name ?? host },
+      })}
+    />
+  );
+};
+
 export const ListTarget = ({
   t,
   target,
@@ -114,6 +155,11 @@ export const ListTarget = ({
         <img {...info.avatar} className="rounded-full size-8" alt={info.name} />
         {target.type === TargetType.FluxerWebhook ? (
           <FluxerLogo className="text-[#F5F4FC] size-4 rounded-full bg-fluxer absolute -bottom-0.5 -end-0.5" />
+        ) : target.type === TargetType.WebhookProxy ? (
+          <WebhookProxyLogo
+            origin={target.origin}
+            className="absolute -bottom-0.5 -end-0.5"
+          />
         ) : null}
       </div>
       <div className="truncate">
@@ -128,6 +174,9 @@ export const ListTarget = ({
                 className="text-blurple-500 dark:text-blurple-400"
               />
             </span>
+          ) : null}
+          {target.type === TargetType.WebhookProxy ? (
+            <ProxyDisclaimerBadge t={t} origin={target.origin} />
           ) : null}
         </div>
         <p className="text-muted dark:text-muted-dark text-xs">
@@ -171,6 +220,11 @@ const AddWebhookTarget = ({
   discordApplicationId?: string;
 }) => {
   const [webhook, setWebhook] = useState<APIWebhook>();
+  const [proxy, setProxy] = useState<{
+    origin: string;
+    config: DiscordWebhookProxySchema;
+  }>();
+
   const [urlError, setUrlError] = useState<ReactNode>();
   const [manualWebhook, setManualWebhook] = useState(!hasAuthentication);
 
@@ -193,13 +247,21 @@ const AddWebhookTarget = ({
       guildWebhookTokenFetcher.state === "idle"
     ) {
       if (webhook) {
-        const target: Target = { type: TargetType.Webhook, webhook };
+        const target: Target = proxy
+          ? {
+              type: TargetType.WebhookProxy,
+              ...proxy,
+              webhook,
+            }
+          : { type: TargetType.Webhook, webhook };
         updateTargets({ [getTargetKey(target)]: target });
         setOpen(false);
       } else {
         getWebhook(
           guildWebhookTokenFetcher.data.id,
           guildWebhookTokenFetcher.data.token,
+          undefined,
+          proxy?.origin,
         ).then((webhook) => {
           if (webhook.id) {
             setWebhook(webhook);
@@ -400,21 +462,55 @@ const AddWebhookTarget = ({
               setWebhook(undefined);
               if (!e.currentTarget.value) return;
 
-              const match = e.currentTarget.value.match(WEBHOOK_URL_RE);
+              let url: URL;
+              try {
+                url = new URL(e.currentTarget.value);
+              } catch {
+                setUrlError(t("invalidWebhookUrl"));
+                return;
+              }
+              const match = url.pathname.match(WEBHOOK_PATH_RE);
               if (!match) {
                 setUrlError(t("invalidWebhookUrl"));
                 return;
               }
+              let origin: string | undefined;
+              let config: DiscordWebhookProxySchema | undefined | null;
+              if (url.origin !== "https://discord.com") {
+                try {
+                  config = await getAlternateHostConfiguration(url.origin);
+                  if (config === null) {
+                    setUrlError(t("unsupportedWebhookProxy"));
+                    return;
+                  }
+                  origin = url.origin;
+                } catch (e) {
+                  console.error(e);
+                  setUrlError(t("invalidWebhookProxyConfiguration"));
+                  return;
+                }
+              }
 
-              const webhook = await getWebhook(match[1], match[2]);
+              const webhook = await getWebhook(
+                match[1],
+                match[2],
+                undefined,
+                origin,
+              );
               if (webhook.id) {
                 setWebhook(webhook);
                 setThreadId(match[3] || undefined);
                 setWillApplyThread(false);
+                if (config && origin) {
+                  setProxy({ origin, config });
+                } else {
+                  setProxy(undefined);
+                }
               } else if ("message" in webhook) {
                 setUrlError(webhook.message as string);
                 setThreadId(undefined);
                 setWillApplyThread(false);
+                setProxy(undefined);
               }
             }}
           />
@@ -435,15 +531,23 @@ const AddWebhookTarget = ({
             )}
           >
             <div className="w-1/3 me-4 my-auto">
-              {avatarUrl ? (
-                <img
-                  className="rounded-full size-24 m-auto"
-                  src={avatarUrl}
-                  alt={webhook?.name ?? "Webhook"}
-                />
-              ) : (
-                <div className="rounded-full size-24 bg-gray-400 dark:bg-gray-600 m-auto" />
-              )}
+              <div className="m-auto relative w-fit">
+                {avatarUrl ? (
+                  <img
+                    className="rounded-full size-24"
+                    src={avatarUrl}
+                    alt={webhook?.name ?? "Webhook"}
+                  />
+                ) : (
+                  <div className="rounded-full size-24 bg-gray-400 dark:bg-gray-600" />
+                )}
+                {proxy && webhook ? (
+                  <WebhookProxyLogo
+                    origin={proxy.origin}
+                    className="absolute size-8 -bottom-0 -end-0"
+                  />
+                ) : null}
+              </div>
             </div>
             <div className="grow">
               {webhook ? (
@@ -461,12 +565,12 @@ const AddWebhookTarget = ({
                         components={{
                           open: (
                             // biome-ignore lint/a11y/useAnchorContent: supplied by <Trans/>
-                            (<a
+                            <a
                               className="hover:underline"
                               href={`https://discord.com/channels/${webhook.guild_id}/${threadId}`}
                               target="_blank"
                               rel="noreferrer"
-                            />)
+                            />
                           ),
                           toggle: (
                             <button
@@ -538,7 +642,9 @@ const AddWebhookTarget = ({
                   if (cache && webhook.guild_id) {
                     cache.fetchGuildCacheable(webhook.guild_id);
                   }
-                  const target: Target = { type: TargetType.Webhook, webhook };
+                  const target: Target = proxy
+                    ? { type: TargetType.WebhookProxy, ...proxy, webhook }
+                    : { type: TargetType.Webhook, webhook };
                   updateTargets({ [getTargetKey(target)]: target });
                   if (willApplyThread && applyThreadId && threadId) {
                     applyThreadId(threadId);
@@ -963,8 +1069,12 @@ export const TargetAddModal = (
   }, []);
 
   return (
-    <Modal {...props} setOpen={setOpen}>
-      <PlainModalHeader>{t(`addTarget.${targetType}`)}</PlainModalHeader>
+    <Modal
+      title={t(`addTarget.${targetType}`)}
+      {...props}
+      setOpen={setOpen}
+      size="lg"
+    >
       <div className="flex flex-col md:flex-row-reverse gap-4">
         {expMoreTargets ? (
           <div

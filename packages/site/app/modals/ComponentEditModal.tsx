@@ -1,5 +1,4 @@
 import { Collapsible } from "@base-ui/react/collapsible";
-import { Link } from "react-router";
 import {
   type APISelectMenuOption,
   type APIStringSelectComponent,
@@ -10,6 +9,7 @@ import {
 import type React from "react";
 import { useEffect, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
+import { Link } from "react-router";
 import { twJoin, twMerge } from "tailwind-merge";
 import { apiUrl, BRoutes } from "~/api/routing";
 import type {
@@ -37,7 +37,7 @@ import { linkClassName } from "../components/preview/Markdown";
 import { StringSelect } from "../components/StringSelect";
 import { TextInput } from "../components/TextInput";
 import { type EditingFlowData, FlowEditModal } from "./FlowEditModal";
-import { Modal, type ModalProps, PlainModalHeader } from "./Modal";
+import { Modal, type ModalProps } from "./Modal";
 
 export type EditingComponentData = {
   component: APIComponentInMessageActionRow;
@@ -80,7 +80,7 @@ export const SelectMenuOptionsSection: React.FC<
       <summary className="group-open/select-option:mb-2 transition-[margin] marker:content-none marker-none flex text-base text-gray-600 dark:text-gray-400 font-semibold cursor-default select-none">
         <CoolIcon
           icon="Chevron_Right"
-          className="group-open/select-option:rotate-90 ltr:mr-2 rtl:ml-2 my-auto transition-transform"
+          className="group-open/select-option:rotate-90 me-2 my-auto transition-transform"
         />
         <span className="shrink-0">Option {index + 1}</span>
         {previewText && <span className="truncate ml-1">- {previewText}</span>}
@@ -511,7 +511,7 @@ export const ComponentEditForm = ({
                           </div>
                           {component.type ===
                             ComponentType.MentionableSelect && (
-                            <div className="ltr:ml-2 rtl:mr-2 mt-auto">
+                            <div className="ms-2 mt-auto">
                               <StringSelect
                                 label={t("type")}
                                 // className="shrink-0"
@@ -542,7 +542,7 @@ export const ComponentEditForm = ({
                               />
                             </div>
                           )}
-                          <div className="ltr:ml-2 rtl:mr-2 mt-auto">
+                          <div className="ms-2 mt-auto">
                             <Button
                               discordstyle={ButtonStyle.Danger}
                               className="h-9"
@@ -650,12 +650,13 @@ const FoundBackupsResolveModal = ({
 }) => {
   const { t } = useTranslation();
   return (
-    <Modal {...props}>
-      <PlainModalHeader onClose={() => props.setOpen(false)}>
-        {t("componentBackupsFound.modalTitle", {
-          replace: { type: component?.type ?? ComponentType.Button },
-        })}
-      </PlainModalHeader>
+    <Modal
+      title={t("componentBackupsFound.modalTitle", {
+        replace: { type: component?.type ?? ComponentType.Button },
+      })}
+      {...props}
+      size="lg"
+    >
       <p>{t("componentBackupsFound.modalDescription")}</p>
       <Collapsible.Root className={twJoin(collapsibleStyles.root, "mt-2")}>
         <Collapsible.Trigger className={collapsibleStyles.trigger}>
@@ -761,13 +762,10 @@ export const ComponentEditModal = ({
   const [foundBackupsWarningOpen, setFoundBackupsWarningOpen] = useState(false);
 
   return (
-    <Modal {...props}>
-      <PlainModalHeader onClose={() => props.setOpen(false)}>
-        {t("editComponent")}
-      </PlainModalHeader>
+    <Modal title={t("editComponent")} {...props} size="lg">
       {error}
       {!submit && !cache && (
-        <InfoBox icon="User_02" collapsible>
+        <InfoBox icon="User_02" collapsible className="mb-2">
           {t("componentsNotLoggedIn")}
         </InfoBox>
       )}
@@ -804,7 +802,7 @@ export const ComponentEditModal = ({
         }}
       />
       {component && setComponent && (
-        <div className="-mt-2">
+        <div>
           <ComponentEditForm
             t={t}
             component={component}

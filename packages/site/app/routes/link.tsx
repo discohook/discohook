@@ -10,14 +10,20 @@ import { twJoin, twMerge } from "tailwind-merge";
 import type { SafeParseReturnType, z } from "zod/v3";
 import { apiUrl, BRoutes } from "~/api/routing";
 import { Button } from "~/components/Button";
+import {
+  LinkButtonEditModal,
+  LinkEmbedContainerEditor,
+} from "~/components/editor/LinkEmbedContainerEditor";
 import { LinkEmbedEditor } from "~/components/editor/LinkEmbedEditor";
 import { Header } from "~/components/Header";
 import { CoolIcon } from "~/components/icons/CoolIcon";
 import { InfoBox } from "~/components/InfoBox";
+import { OptionSlider } from "~/components/OptionSlider";
 import { Embed } from "~/components/preview/Embed";
 import { linkClassName } from "~/components/preview/Markdown";
 import { Message } from "~/components/preview/Message.client";
 import { TextInput } from "~/components/TextInput";
+import type { EditingComponentData } from "~/modals/ComponentEditModal";
 import { useConfirmModal } from "~/modals/ConfirmModal";
 import { HistoryModal } from "~/modals/HistoryModal";
 import { ImageModal, type ImageModalProps } from "~/modals/ImageModal";
@@ -29,6 +35,7 @@ import {
   type ZodLinkEmbed,
   ZodLinkQueryData,
 } from "~/types/QueryData";
+import { useCache } from "~/util/cache/CacheManager";
 import { LINK_INDEX_EMBED, LINK_INDEX_FAILURE_EMBED } from "~/util/constants";
 import type { LoaderArgs, SerializeFrom } from "~/util/loader";
 import { useLocalStorage } from "~/util/localstorage";
@@ -45,7 +52,11 @@ import { safePushState } from "./_index";
 
 export const loader = async ({ request, context }: LoaderArgs) => {
   const user = await getUser(request, context);
-  return { user, linkOrigin: context.env.LINK_ORIGIN };
+  return {
+    user,
+    linkOrigin: context.env.LINK_ORIGIN,
+    cdn: context.env.CDN_ORIGIN,
+  };
 };
 
 export const linkEmbedUrl = (code: string, linkOrigin?: string) => {
@@ -106,8 +117,9 @@ export interface LinkHistoryItem {
 
 export default () => {
   const { t } = useTranslation();
-  const { user, linkOrigin } = useLoaderData<typeof loader>();
+  const { user, linkOrigin, cdn } = useLoaderData<typeof loader>();
   const isPremium = user ? userIsPremium(user) : false;
+  const cache = useCache(!user);
 
   const [settings] = useLocalStorage();
   const [loc, setLoc] = useState<Location>();
@@ -255,6 +267,8 @@ export default () => {
   const [imageModalData, setImageModalData] = useState<ImageModalProps>();
   // const [sharing, setSharing] = useState(dm === "share-create");
   const [showHistory, setShowHistory] = useState(dm === "history");
+  const [editingComponent, setEditingComponent] =
+    useState<EditingComponentData>();
 
   const [tab, setTab] = useState<"editor" | "preview">("editor");
 
@@ -270,6 +284,12 @@ export default () => {
       <ImageModal
         clear={() => setImageModalData(undefined)}
         {...imageModalData}
+      />
+      <LinkButtonEditModal
+        t={t}
+        open={!!editingComponent}
+        setOpen={() => setEditingComponent(undefined)}
+        {...editingComponent}
       />
       {confirm}
       <Header user={user} setShowHistoryModal={setShowHistory} />
@@ -301,7 +321,7 @@ export default () => {
             )
           )}
           <div className="flex">
-            <div className="flex mb-2 flex-wrap gap-x-2 gap-y-1 ltr:mr-2 rtl:ml-2">
+            <div className="flex mb-2 flex-wrap gap-x-2 gap-y-1 me-2">
               <Button
                 discordstyle={ButtonStyle.Secondary}
                 disabled={!backupInfo?.code}
@@ -338,7 +358,7 @@ export default () => {
                         </p>
                         <ModalFooter className="flex gap-2">
                           <Button
-                            className="ltr:ml-auto rtl:mr-auto"
+                            className="ms-auto"
                             onClick={() => {
                               setData({ embed: { data: {} } });
                               setConfirm(undefined);
@@ -365,7 +385,7 @@ export default () => {
             </div>
             <Button
               className={twJoin(
-                "ltr:ml-auto rtl:mr-auto",
+                "ms-auto",
                 settings.forceDualPane ? "hidden" : "md:hidden",
               )}
               onClick={() => setTab("preview")}
@@ -387,7 +407,7 @@ export default () => {
               />
             </div>
             <Button
-              className="ltr:ml-2 rtl:mr-2 mt-5 h-9"
+              className="ms-2 mt-5 h-9"
               disabled={!isPremium}
               onClick={async () => {
                 // Try to save an API request if someone removes the disabled prop
@@ -487,9 +507,9 @@ export default () => {
                 >
                   <Select.Value
                     placeholder={t("defaultPlaceholder")}
-                    className="my-auto truncate ltr:mr-2 rtl:ml-2"
+                    className="my-auto truncate me-2"
                   />
-                  <Select.Icon className="ltr:ml-auto rtl:mr-auto my-auto text-lg">
+                  <Select.Icon className="ms-auto my-auto text-lg">
                     <CoolIcon icon="Chevron_Down" />
                   </Select.Icon>
                 </Select.Trigger>
@@ -512,10 +532,10 @@ export default () => {
                           "hover:bg-blurple/40 dark:hover:bg-blurple dark:hover:text-primary-200 text-base text-inherit font-medium",
                         )}
                       >
-                        <Select.ItemText className="my-auto ltr:mr-2 rtl:ml-2">
+                        <Select.ItemText className="my-auto me-2">
                           {t("linkEmbedTypeStandard")}
                         </Select.ItemText>
-                        <Select.ItemIndicator className="ltr:ml-auto rtl:mr-auto my-auto text-lg">
+                        <Select.ItemIndicator className="ms-auto my-auto text-lg">
                           <CoolIcon icon="Check" />
                         </Select.ItemIndicator>
                       </Select.Item>
@@ -526,11 +546,11 @@ export default () => {
                           "hover:bg-blurple/40 dark:hover:bg-blurple dark:hover:text-primary-200 text-base text-inherit font-medium",
                         )}
                       >
-                        <Select.ItemText className="my-auto ltr:mr-2 rtl:ml-2">
+                        <Select.ItemText className="my-auto me-2">
                           {t("linkEmbedTypeMastodon")}
                         </Select.ItemText>
                         <Select.ItemIndicator
-                          className="ltr:ml-auto rtl:mr-auto my-auto text-lg">
+                          className="ms-auto my-auto text-lg">
                           <CoolIcon icon="Check" />
                         </Select.ItemIndicator>
                       </Select.Item>
@@ -542,12 +562,40 @@ export default () => {
             </div>
           </div>
           */}
-          <LinkEmbedEditor
-            embed={data.embed}
-            data={data}
-            setData={setData}
-            open
+          <OptionSlider
+            value={
+              data.embed.data.strategy === LinkEmbedStrategy.Components
+                ? LinkEmbedStrategy.Components
+                : LinkEmbedStrategy.Link
+            }
+            onSelect={(val) => {
+              data.embed.data.strategy = val;
+              setData({ ...data });
+            }}
+            options={[
+              { id: LinkEmbedStrategy.Link, label: "Embed" },
+              { id: LinkEmbedStrategy.Components, label: "Container" },
+            ]}
           />
+          <div className="mt-1">
+            {data.embed.data.strategy === LinkEmbedStrategy.Components ? (
+              <LinkEmbedContainerEditor
+                data={data}
+                setData={setData}
+                open
+                setEditingComponent={setEditingComponent}
+                cache={cache}
+                cdn={cdn}
+              />
+            ) : (
+              <LinkEmbedEditor
+                embed={data.embed}
+                data={data}
+                setData={setData}
+                open
+              />
+            )}
+          </div>
         </div>
         <div
           className={twJoin(
@@ -580,23 +628,30 @@ export default () => {
                     loc && backupInfo
                       ? linkEmbedUrl(backupInfo.code, linkOrigin)
                       : undefined,
-                  embeds: [
-                    linkEmbedToAPIEmbed(
-                      data.embed.data,
-                      backupInfo?.code,
-                      linkOrigin,
-                    ).embed,
-                    ...linkEmbedToAPIEmbed(
-                      data.embed.data,
-                      backupInfo?.code,
-                      linkOrigin,
-                    ).extraImages.map((image) => ({
-                      url: backupInfo
-                        ? linkEmbedUrl(backupInfo.code, linkOrigin)
-                        : "#",
-                      image,
-                    })),
-                  ],
+                  embeds:
+                    data.embed.data.strategy === LinkEmbedStrategy.Components
+                      ? undefined
+                      : [
+                          linkEmbedToAPIEmbed(
+                            data.embed.data,
+                            backupInfo?.code,
+                            linkOrigin,
+                          ).embed,
+                          ...linkEmbedToAPIEmbed(
+                            data.embed.data,
+                            backupInfo?.code,
+                            linkOrigin,
+                          ).extraImages.map((image) => ({
+                            url: backupInfo
+                              ? linkEmbedUrl(backupInfo.code, linkOrigin)
+                              : "#",
+                            image,
+                          })),
+                        ],
+                  components:
+                    data.embed.data.strategy === LinkEmbedStrategy.Components
+                      ? data.embed.data.components
+                      : undefined,
                 }}
                 messageDisplay={settings.messageDisplay}
                 compactAvatars={settings.compactAvatars}

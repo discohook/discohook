@@ -8,6 +8,7 @@ import {
 import { useTranslation } from "react-i18next";
 import type { APIButtonComponent, QueryData } from "~/types/QueryData";
 import type { CacheManager } from "~/util/cache/CacheManager";
+import type { ComponentPath } from "~/util/componentTree";
 import { MAX_TOTAL_COMPONENTS_CHARACTERS } from "~/util/constants";
 import type { DragManager } from "~/util/drag";
 import { ButtonSelect } from "../ButtonSelect";
@@ -21,21 +22,25 @@ export const TextDisplayEditor: React.FC<{
   component: APITextDisplayComponent;
   parent: APIContainerComponent | undefined;
   index: number;
+  path: ComponentPath;
   data: QueryData;
   setData: React.Dispatch<QueryData>;
   cache?: CacheManager;
   drag?: DragManager;
   open?: boolean;
+  interactiveComponents?: boolean;
 }> = ({
   message,
   component,
   parent,
   index: i,
+  path,
   data,
   setData,
   cache,
   drag,
   open,
+  interactiveComponents = true,
 }) => {
   const { t } = useTranslation();
   const [error, setError] = useError(t);
@@ -47,6 +52,7 @@ export const TextDisplayEditor: React.FC<{
       component={component}
       parent={parent}
       index={i}
+      path={path}
       data={data}
       setData={setData}
       drag={drag}
@@ -73,7 +79,15 @@ export const TextDisplayEditor: React.FC<{
           <p className="text-sm font-medium cursor-default">{t("accessory")}</p>
           <ButtonSelect<"button" | "linkButton" | "thumbnail">
             options={[
-              { label: t("component.2"), icon: "Mouse", value: "button" },
+              ...(interactiveComponents
+                ? [
+                    {
+                      label: t("component.2"),
+                      icon: "Mouse",
+                      value: "button",
+                    } as const,
+                  ]
+                : []),
               {
                 label: t("linkButton"),
                 icon: "External_Link",
@@ -132,7 +146,10 @@ export const TextDisplayEditor: React.FC<{
               };
 
               if (accessory) {
-                if (accessory.type === ComponentType.Button) {
+                if (
+                  accessory.type === ComponentType.Button &&
+                  interactiveComponents
+                ) {
                   // loading indicator
                   setAccessory({ ...accessory, _state: "submitting" });
 

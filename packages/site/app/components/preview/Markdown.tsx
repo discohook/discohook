@@ -187,32 +187,41 @@ const headingRule = defineRule({
 
     if (capture.level === 1) {
       return (
-        <h4
+        <h1
           className={twMerge(
             common,
-            "text-[calc(var(--font-size)*1.5)] first:mt-2",
+            "text-[calc(var(--base-font-size)*1.5)] first:mt-2",
+            "first:group-data-[type='17']/parent:mt-0",
           )}
         >
           {render(capture.content)}
-        </h4>
+        </h1>
       );
     }
     if (capture.level === 2) {
       return (
-        <h5
+        <h2
           className={twMerge(
             common,
-            "text-[calc(var(--font-size)*1.25)] first:mt-2",
+            "text-[calc(var(--base-font-size)*1.25)] first:mt-2",
+            "first:group-data-[type='17']/parent:mt-0",
           )}
         >
           {render(capture.content)}
-        </h5>
+        </h2>
       );
     }
     return (
-      <h6 className={twMerge(common, "text-[length:--font-size] first:mt-1")}>
+      <h3
+        className={twMerge(
+          common,
+          "text-[length:--base-font-size] first:mt-1",
+          "first:group-data-[type='17']/parent:mt-0",
+          "last:mb-0",
+        )}
+      >
         {render(capture.content)}
-      </h6>
+      </h3>
     );
   },
 });
@@ -557,6 +566,8 @@ const linkRule = defineRule({
   },
 });
 
+export const AUTOLINK_RE = /(?:discohook|https?):\/\/[^\s<]+[^\s"',.:;<\]]/;
+
 const autoLinkRule = defineRule({
   capture(source) {
     const match = /^(?:discohook|https?):\/\/[^\s<]+[^\s"',.:;<\]]/.exec(
@@ -565,17 +576,16 @@ const autoLinkRule = defineRule({
     if (!match) return;
 
     let url = match[0];
-    let searchLeft = 0;
-    let searchRight = url.length - 1;
+    let openCount = 0;
+    let closeCount = 0;
+    for (const char of url) {
+      if (char === "(") openCount += 1;
+      else if (char === ")") closeCount += 1;
+    }
 
-    while (url[searchRight] === ")") {
-      const index = url.indexOf("(", searchLeft);
-      if (index === -1) {
-        url = url.slice(0, -1);
-        break;
-      }
-      searchLeft = index + 1;
-      searchRight -= 1;
+    while (url.endsWith(")") && closeCount > openCount) {
+      url = url.slice(0, -1);
+      closeCount -= 1;
     }
 
     try {
@@ -1161,7 +1171,7 @@ const unicodeEmojiRule = defineRule({
 });
 
 const textRule = defineRule({
-  capture(source) {
+  capture(source, state, parse) {
     const match = /^(?:[\p{L}\p{M}\p{N}\p{Z}]+|¯\\_\(ツ\)_\/¯)/su.exec(source);
     if (!match) {
       return {
@@ -1170,7 +1180,21 @@ const textRule = defineRule({
       };
     }
 
-    const content = trimToNearestNonSymbolEmoji(match[0]);
+    let content = trimToNearestNonSymbolEmoji(match[0]);
+    if (!content) {
+      return {
+        size: 1,
+        content: source[0],
+      };
+    }
+
+    const urlMatch = AUTOLINK_RE.exec(source);
+    if (urlMatch && urlMatch.index > 0 && urlMatch.index < content.length) {
+      if (autoLinkRule.capture(source.slice(urlMatch.index), state, parse)) {
+        content = content.slice(0, urlMatch.index);
+      }
+    }
+
     return {
       size: content.length,
       content,
@@ -1348,7 +1372,13 @@ export const Markdown: React.FC<{
     }
   }, [result, cache]);
 
-  return <div>{renderMarkdownNodes(result.nodes, resolver.resolved, t)}</div>;
+  return (
+    // @ts-expect-error we could probably just hardcode this in the heading
+    // rule, OR properly set it upstream according to font scaling preferences
+    <div style={{ "--base-font-size": "1rem" }}>
+      {renderMarkdownNodes(result.nodes, resolver.resolved, t)}
+    </div>
+  );
 };
 
 /**

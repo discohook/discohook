@@ -7,7 +7,14 @@ import {
   MessageFlags,
 } from "discord-api-types/v10";
 import type React from "react";
-import { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Link, useLoaderData, useSearchParams } from "react-router";
 import { twJoin, twMerge } from "tailwind-merge";
@@ -18,12 +25,13 @@ import type { InvalidShareIdData } from "~/api/v1/share.$shareId";
 import type { ApiGetCurrentUser } from "~/api/v1/users.@me";
 import { Button } from "~/components/Button";
 import { ButtonSelect } from "~/components/ButtonSelect";
+import { DragLabel } from "~/components/editor/DragLabel";
 import { MessageEditor } from "~/components/editor/MessageEditor.client";
 import { useError } from "~/components/Error";
 import { Header } from "~/components/Header";
 import { PostChannelIcon } from "~/components/icons/channel";
 import { CoolIcon } from "~/components/icons/CoolIcon";
-import { FluxerLogo, Logo } from "~/components/icons/Logo";
+import { FluxerLogo, Logo, WebhookProxyLogo } from "~/components/icons/Logo";
 import { InfoBox } from "~/components/InfoBox";
 import { linkClassName } from "~/components/preview/Markdown";
 import { Message } from "~/components/preview/Message.client";
@@ -56,6 +64,7 @@ import { MessageFlagsEditModal } from "~/modals/MessageFlagsEditModal";
 import {
   type DraftTargetFluxerWebhook,
   type DraftTargetWebhook,
+  type DraftTargetWebhookProxy,
   getTargetKey,
   MessageSendModal,
   type TargetKey,
@@ -68,7 +77,7 @@ import { MessageShareModal } from "~/modals/MessageShareModal";
 import { DialogPortal, ModalFooter } from "~/modals/Modal";
 import { ShareExpiredModal } from "~/modals/ShareExpiredModal";
 import { SimpleTextModal } from "~/modals/SimpleTextModal";
-import { getGenericTargetInfo, TargetAddModal } from "~/modals/TargetAddModal";
+import { getGenericTargetInfo, ProxyDisclaimerBadge, TargetAddModal } from "~/modals/TargetAddModal";
 import { TargetEditModal } from "~/modals/WebhookEditModal";
 import type { loader as MeBackupsLoader } from "~/routes/me.backups";
 import { getSessionStorage, getUserId } from "~/session.server";
@@ -97,6 +106,10 @@ import {
   extractInteractiveComponents,
   getWebhook,
 } from "~/util/discord";
+import {
+  type DiscordWebhookProxySchema,
+  getAlternateHostConfiguration,
+} from "~/util/discord/alt-hosts";
 import { useDragManager } from "~/util/drag";
 import { ATTACHMENT_URI_EXTENSIONS } from "~/util/files";
 import { getFluxerWebhook } from "~/util/fluxer";
@@ -139,6 +152,10 @@ export const loader = async ({ request, context }: LoaderArgs) => {
       environment: context.env.ENVIRONMENT,
       version: context.env.VERSION,
       authFailure,
+      // #100: felt less dirty than just passing the country code by itself,
+      // since we only need to know whether it's spain.
+      // TODO: does this happen in any other countries?
+      spain: request.headers.get("CF-IPCountry") === "ES",
     },
   };
 };
@@ -243,6 +260,98 @@ const getNewMessageData = (settings: Settings): QueryDataMessageDataRaw => {
   return data;
 };
 
+const SpainBlockageWarning = ({
+  updateSettings,
+}: {
+  updateSettings: (data: Partial<Settings>) => void;
+}) => (
+  <InfoBox open severity="yellow">
+    🇪🇸 Parece que te encuentras en España. Ten en cuenta que, durante los
+    partidos de La Liga, tu proveedor de servicios de Internet podría bloquear
+    esta página web y otros millones que dependen de Cloudflare.
+    <div className="mt-0.5">
+      <Link
+        to="https://x.com/eastdakota/status/1924969551478804543"
+        target="_blank"
+        className={twMerge(linkClassName, "text-red-400 dark:text-red-500")}
+      >
+        Declaración del director ejecutivo de Cloudflare
+      </Link>{" "}
+      •{" "}
+      <Link
+        to="https://blog.cloudflare.com/es-es/consequences-of-ip-blocking/"
+        target="_blank"
+        className={twMerge(linkClassName, "text-red-400 dark:text-red-500")}
+      >
+        Por qué esto no tiene sentido
+      </Link>{" "}
+      •{" "}
+      <Link
+        to="https://hayahora.futbol/"
+        target="_blank"
+        className={twMerge(linkClassName, "text-red-400 dark:text-red-500")}
+      >
+        Rastreador de interrupciones del servicio
+      </Link>{" "}
+      •{" "}
+      <button
+        type="button"
+        className={twMerge(
+          linkClassName,
+          "contents text-red-400 dark:text-red-500",
+        )}
+        onClick={() => updateSettings({ hideBlockageWarning: true })}
+      >
+        No volver a mostrar este mensaje
+      </button>
+    </div>
+  </InfoBox>
+);
+
+const updateStateUrl = (
+  backupId: bigint | undefined,
+  data: QueryData,
+  setUrlTooLong: React.Dispatch<React.SetStateAction<boolean>>,
+  lastDataParamRef: React.MutableRefObject<string | null>,
+  historyNavDataRef: React.MutableRefObject<QueryData | null>,
+  force = false,
+) => {
+  const pathUrl = location.origin + location.pathname;
+  const encoded = base64UrlEncode(JSON.stringify(data));
+  if (backupId === undefined) {
+    // URLs on Cloudflare are limited to 16KB
+    // We might want to lower this even more since the
+    // browser starts to complain at 4,096 bytes
+    const fullUrl = new URL(`${pathUrl}?data=${encoded}`);
+    if (fullUrl.toString().length >= 16000) {
+      setUrlTooLong(true);
+      if (lastDataParamRef.current !== null) {
+        lastDataParamRef.current = null;
+        safePushState({ path: pathUrl }, pathUrl);
+      }
+    } else {
+      setUrlTooLong(false);
+      if (
+        (historyNavDataRef.current === data ||
+          encoded === lastDataParamRef.current) &&
+        !force
+      ) {
+        return;
+      }
+      lastDataParamRef.current = encoded;
+      safePushState({ path: fullUrl.toString() }, fullUrl.toString());
+    }
+  } else {
+    // Make sure it stays there, we also want to wipe any other params
+    setUrlTooLong(false);
+    if (historyNavDataRef.current === data) {
+      return;
+    }
+    const fullUrl = `${pathUrl}?backup=${backupId}`;
+    safePushState({ path: fullUrl.toString() }, fullUrl.toString());
+  }
+};
+
 export default function Index() {
   const { t } = useTranslation();
   const user = useApiLoader<ApiGetCurrentUser>(BRoutes.currentUser());
@@ -250,7 +359,7 @@ export default function Index() {
     useLoaderData<typeof loader>();
 
   const isPremium = user ? userIsPremium(user) : false;
-  const [settings] = useLocalStorage();
+  const [settings, updateSettings] = useLocalStorage();
   const cache = useCache(!userId);
   const [error, setError] = useError(t);
 
@@ -383,28 +492,31 @@ export default function Index() {
       backupIdParsed.data === undefined &&
       searchParams.get("data") === null,
   );
-  // Get 10 most recently edited backups on the landing page if logged in
-  const meBackupsFetcher = useSafeFetcher<typeof MeBackupsLoader>({
-    onError: setError,
-  });
-  // don't enter failure loop
-  const meBackupsRequested = useRef(false);
-  useEffect(() => {
-    if (
-      isLanding &&
-      userId !== null &&
-      !meBackupsRequested.current &&
-      meBackupsFetcher.state === "idle" &&
-      !meBackupsFetcher.data
-    ) {
-      meBackupsRequested.current = true;
-      meBackupsFetcher.load("/me/backups?limit=10&sort=updatedAt.d");
-    }
-  }, [isLanding, userId, meBackupsFetcher]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: Only run once, on page load
-  useEffect(() => {
-    const loadInitialTargets = async (targets: QueryDataTarget[]) => {
+  const [targets, updateTargets] = useReducer(
+    (d: TargetMap, partialD: Partial<TargetMap>) =>
+      ({
+        ...d,
+        ...partialD,
+      }) as TargetMap,
+    {},
+  );
+  // Stable identity across renders where `targets` itself hasn't changed, so
+  // it doesn't update excessively
+  const targetsList = useMemo(() => Object.values(targets), [targets]);
+
+  const [tab, setTab] = useState<"editor" | "preview">(
+    // opened a blank page and not logged in: likely new user.
+    // otherwise, probably wants to jump right into editing.
+    isLanding && userId === null ? "preview" : "editor",
+  );
+
+  const historyNavDataRef = useRef<QueryData | null>(null);
+  const lastDataParamRef = useRef<string | null>(searchParams.get("data"));
+  const lastBackupParamRef = useRef<string | null>(searchParams.get("backup"));
+
+  const loadInitialTargets = useCallback(
+    async (targets: QueryDataTarget[]) => {
       const cachingGuildIds: string[] = [];
       for (const target of targets) {
         switch (target.type) {
@@ -420,6 +532,46 @@ export default function Index() {
                 webhook,
               };
               updateTargets({ [getTargetKey(target)]: target });
+            }
+            if (
+              webhook.guild_id &&
+              !cachingGuildIds.includes(webhook.guild_id) &&
+              cache
+            ) {
+              cachingGuildIds.push(webhook.guild_id);
+              cache
+                .fetchGuildCacheable(webhook.guild_id)
+                .then(() =>
+                  console.log(
+                    `Cached cacheables for ${webhook.guild_id} (webhook ID ${webhook.id})`,
+                  ),
+                );
+            }
+            break;
+          }
+          case TargetType.WebhookProxy: {
+            let config: DiscordWebhookProxySchema | null | undefined;
+            try {
+              config = await getAlternateHostConfiguration(target.origin);
+            } catch (e) {
+              console.error(e);
+            }
+            if (!config) break;
+
+            const webhook = await getWebhook(
+              target.id,
+              target.token,
+              undefined,
+              target.origin,
+            );
+            if (webhook.id) {
+              const newTarget: DraftTargetWebhookProxy = {
+                type: TargetType.WebhookProxy,
+                origin: target.origin,
+                config,
+                webhook,
+              };
+              updateTargets({ [getTargetKey(newTarget)]: newTarget });
             }
             if (
               webhook.guild_id &&
@@ -454,57 +606,16 @@ export default function Index() {
             break;
         }
       }
-    };
+    },
+    [cache],
+  );
 
-    if (shareId) {
-      fetch(`${apiUrl(BRoutes.share(shareId))}?with_new_targets=true`, {
-        method: "GET",
-      }).then((r) => {
-        if (r.status === 200) {
-          r.json().then((d: any) => {
-            const qd: QueryData = d.data;
-            if (!qd.messages) {
-              // This shouldn't happen but it could if something was saved wrong
-              qd.messages = [];
-            }
-            setData(qd);
-            loadInitialTargets(qd.targets ?? []);
-            loadMessageComponents(qd, setData);
-          });
-        } else {
-          r.json().then((d: any) => {
-            setBadShareData(d as InvalidShareIdData);
-          });
-        }
-      });
-    } else if (backupIdParsed.success) {
-      fetch(`${apiUrl(BRoutes.backups(backupIdParsed.data))}?data=true`, {
-        method: "GET",
-      }).then((r) => {
-        if (r.status === 200) {
-          setBackupId(backupIdParsed.data);
-          r.json().then((d: unknown) => {
-            const raw = d as ApiGetBackupWithData;
-            document.title = `${raw.name} - Discohook`;
-            if (!raw.data.messages) {
-              // This shouldn't happen but it could if something was saved wrong
-              raw.data.messages = [];
-            }
-            const newData = {
-              ...raw.data,
-              backup_id: backupIdParsed.data.toString(),
-            };
-            setData(newData);
-            loadInitialTargets(newData.targets ?? []);
-            loadMessageComponents(newData, setData);
-          });
-        }
-      });
-    } else {
+  const loadDataFromParam = useCallback(
+    (dataParam: string | null) => {
+      console.log("Loading data from param");
       let parsed:
         | SafeParseReturnType<QueryData, QueryData>
         | SafeParseError<QueryData>;
-      const dataParam = searchParams.get("data");
       try {
         if (dataParam) {
           parsed = ZodQueryData.safeParse(
@@ -520,28 +631,130 @@ export default function Index() {
         };
       }
 
+      document.title = "Discohook";
       if (parsed.success) {
-        if (parsed.data?.backup_id !== undefined) {
-          setBackupId(BigInt(parsed.data.backup_id));
-        }
-        setData({ version: "d2", ...parsed.data });
+        const backupId =
+          parsed.data?.backup_id !== undefined
+            ? BigInt(parsed.data.backup_id)
+            : undefined;
+        setBackupId(backupId);
+
+        const newData: QueryData = { version: "d2", ...parsed.data };
+        historyNavDataRef.current = newData;
+        setData(newData);
+        setBadLoadData(undefined);
         loadInitialTargets(parsed.data.targets ?? []);
         loadMessageComponents(parsed.data, setData);
+
+        updateStateUrl(
+          backupId,
+          newData,
+          setUrlTooLong,
+          lastDataParamRef,
+          historyNavDataRef,
+          true,
+        );
       } else {
         console.log("QueryData failed parsing:", parsed.error.format());
-        setData({ version: "d2", messages: [INDEX_FAILURE_MESSAGE] });
+        const newData: QueryData = {
+          version: "d2",
+          messages: [INDEX_FAILURE_MESSAGE],
+        };
+        historyNavDataRef.current = newData;
+        setData(newData);
         setTab("preview");
         if (dataParam) {
           setBadLoadData({ raw: dataParam, zodError: parsed.error });
         }
       }
+    },
+    [loadInitialTargets],
+  );
+
+  const loadDataFromBackupId = useCallback(
+    async (backupId: bigint) => {
+      console.log(`Loading backup ${backupId}`);
+      const res = await fetch(
+        `${apiUrl(BRoutes.backups(backupId))}?data=true&refresh_attachment_urls=true`,
+        { method: "GET" },
+      );
+      if (res.status === 200) {
+        setBackupId(backupId);
+
+        const raw = (await res.json()) as ApiGetBackupWithData;
+        document.title = `${raw.name} - Discohook`;
+        if (!raw.data.messages) {
+          // This shouldn't happen but it could if something was saved wrong
+          raw.data.messages = [];
+        }
+        const newData = {
+          ...raw.data,
+          backup_id: backupId.toString(),
+        };
+        historyNavDataRef.current = newData;
+        setData(newData);
+        loadInitialTargets(newData.targets ?? []);
+        loadMessageComponents(newData, setData);
+      }
+    },
+    [loadInitialTargets],
+  );
+
+  // Get 10 most recently edited backups on the landing page if logged in
+  const meBackupsFetcher = useSafeFetcher<typeof MeBackupsLoader>({
+    onError: setError,
+  });
+  // don't enter failure loop
+  const meBackupsRequested = useRef(false);
+  useEffect(() => {
+    if (
+      isLanding &&
+      userId !== null &&
+      !meBackupsRequested.current &&
+      meBackupsFetcher.state === "idle" &&
+      !meBackupsFetcher.data
+    ) {
+      meBackupsRequested.current = true;
+      meBackupsFetcher.load("/me/backups?limit=10&sort=updatedAt.d");
     }
-  }, []);
+  }, [isLanding, userId, meBackupsFetcher]);
+
+  useEffect(() => {
+    const handlePopState = () => {
+      const params = new URLSearchParams(location.search);
+      const nextDataParam = params.get("data");
+      const nextBackupParam = params.get("backup");
+      // set refs before doing anything with the data
+      let backupChanged = false;
+      let dataChanged = false;
+      if (nextBackupParam !== lastBackupParamRef.current) {
+        lastBackupParamRef.current = nextBackupParam;
+        backupChanged = true;
+      }
+      if (nextDataParam !== lastDataParamRef.current) {
+        lastDataParamRef.current = nextDataParam;
+        dataChanged = true;
+      }
+
+      // prefer backup param (but there shouldn't be any real scenarios where both are present)
+      const nextBackupIdParsed = snowflakeAsString().safeParse(nextBackupParam);
+      if (nextBackupIdParsed.success && backupChanged) {
+        loadDataFromBackupId(nextBackupIdParsed.data);
+      } else if (dataChanged) {
+        loadDataFromParam(nextDataParam);
+      }
+    };
+
+    window.addEventListener("popstate", handlePopState);
+    return () => {
+      window.removeEventListener("popstate", handlePopState);
+    };
+  }, [loadDataFromParam, loadDataFromBackupId]);
 
   const [localHistory, setLocalHistory] = useState<HistoryItem[]>([]);
   const [updateCount, setUpdateCount] = useState(-1);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: We only want to run this when `data` changes
-  useEffect(() => setUpdateCount(updateCount + 1), [data]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: We want to run this when `data` changes
+  useEffect(() => setUpdateCount((c) => c + 1), [data]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: only update when I want
   useEffect(() => {
@@ -564,7 +777,7 @@ export default function Index() {
           );
         }
         setUpdateCount(updateCount + 1);
-        if (backupId !== undefined) {
+        if (historyNavDataRef.current !== data && backupId !== undefined) {
           console.log("Saving backup", backupId);
           fetch(apiUrl(BRoutes.backups(backupId)), {
             method: "PATCH",
@@ -575,44 +788,50 @@ export default function Index() {
       }
     }
 
-    const pathUrl = location.origin + location.pathname;
-    const encoded = base64UrlEncode(JSON.stringify(data));
-    if (backupId === undefined) {
-      // URLs on Cloudflare are limited to 16KB
-      // We might want to lower this even more since the
-      // browser starts to complain at 4,096 bytes
-      const fullUrl = new URL(`${pathUrl}?data=${encoded}`);
-      if (fullUrl.toString().length >= 16000) {
-        setUrlTooLong(true);
-        if (searchParams.get("data")) {
-          safePushState({ path: pathUrl }, pathUrl);
-        }
-      } else {
-        setUrlTooLong(false);
-        safePushState({ path: fullUrl.toString() }, fullUrl.toString());
-      }
-    } else {
-      // Make sure it stays there, we also want to wipe any other params
-      setUrlTooLong(false);
-      const fullUrl = `${pathUrl}?backup=${backupId}`;
-      safePushState({ path: fullUrl.toString() }, fullUrl.toString());
-    }
+    updateStateUrl(
+      backupId,
+      data,
+      setUrlTooLong,
+      lastDataParamRef,
+      historyNavDataRef,
+    );
   }, [backupId, data, updateCount]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Only run once, on page load
+  useEffect(() => {
+    if (shareId) {
+      fetch(`${apiUrl(BRoutes.share(shareId))}?with_new_targets=true`, {
+        method: "GET",
+      }).then((r) => {
+        if (r.status === 200) {
+          r.json().then((d: any) => {
+            const qd: QueryData = d.data;
+            if (!qd.messages) {
+              // This shouldn't happen but it could if something was saved wrong
+              qd.messages = [];
+            }
+            historyNavDataRef.current = qd;
+            setData(qd);
+            loadInitialTargets(qd.targets ?? []);
+            loadMessageComponents(qd, setData);
+          });
+        } else {
+          r.json().then((d: any) => {
+            setBadShareData(d as InvalidShareIdData);
+          });
+        }
+      });
+    } else if (backupIdParsed.success) {
+      loadDataFromBackupId(backupIdParsed.data);
+    } else {
+      loadDataFromParam(searchParams.get("data"));
+    }
+  }, []);
+
   const messagesWithReference = data.messages.filter(
     (m) => !!m.reference,
   ).length;
 
-  const [targets, updateTargets] = useReducer(
-    (d: TargetMap, partialD: Partial<TargetMap>) =>
-      ({
-        ...d,
-        ...partialD,
-      }) as TargetMap,
-    {},
-  );
-  // Stable identity across renders where `targets` itself hasn't changed, so
-  // it doesn't update excessively
-  const targetsList = useMemo(() => Object.values(targets), [targets]);
   const [addingTarget, setAddingTarget] = useState(dm === "add-target");
   const {
     sending,
@@ -643,11 +862,6 @@ export default function Index() {
   const [showSendModeModal, setShowModeModal] = useState(dm === "send-mode");
   const [confirm, setConfirm] = useConfirmModal();
 
-  const [tab, setTab] = useState<"editor" | "preview">(
-    // opened a blank page and not logged in: likely new user.
-    // otherwise, probably wants to jump right into editing.
-    isLanding && userId === null ? "preview" : "editor",
-  );
   // Using refs here instead of dividing the viewport width by 2 because I
   // want to allow changing the size of each pane independently
   const editorRef = useRef<HTMLDivElement>(null);
@@ -731,7 +945,7 @@ export default function Index() {
         // confusing
         guildId={
           Object.values(targets).find((t) => t.type === TargetType.Webhook)
-            ?.webhook.guild_id
+            ?.webhook.guild_id || undefined
         }
         isPremium={isPremium}
       />
@@ -773,6 +987,7 @@ export default function Index() {
         targets={targets}
         sending={sending}
         data={data}
+        setData={setData}
         cache={cache}
         messages={restSubmission.messages}
         updateMessages={restSubmission.updateMessages}
@@ -943,6 +1158,9 @@ export default function Index() {
                 {t("editingBackupNote")}
               </InfoBox>
             )}
+            {debug.spain && !settings.hideBlockageWarning ? (
+              <SpainBlockageWarning updateSettings={updateSettings} />
+            ) : null}
             <div className="flex">
               <div
                 className={twJoin(
@@ -1052,6 +1270,11 @@ export default function Index() {
                     />
                     {target.type === TargetType.FluxerWebhook ? (
                       <FluxerLogo className="text-[#F5F4FC] size-4 rounded-full bg-fluxer absolute -bottom-0.5 -end-0.5" />
+                    ) : target.type === TargetType.WebhookProxy ? (
+                      <WebhookProxyLogo
+                        origin={target.origin}
+                        className="text-[#F5F4FC] size-4 rounded-full absolute -bottom-0.5 -end-0.5"
+                      />
                     ) : null}
                   </div>
                   <div className="truncate my-auto">
@@ -1070,6 +1293,9 @@ export default function Index() {
                           </span>
                         ) : null}
                       </p>
+                      {target.type === TargetType.WebhookProxy ? (
+                        <ProxyDisclaimerBadge t={t} origin={target.origin} />
+                      ) : null}
                     </div>
                   </div>
                   <div className="ms-auto space-x-2 rtl:space-x-reverse my-auto shrink-0 text-xl">
@@ -1077,6 +1303,13 @@ export default function Index() {
                       type="button"
                       title={t("editResource", { replace: [info.name] })}
                       onClick={() => setEditingTarget(targetKey as TargetKey)}
+                      className={
+                        target.type === TargetType.WebhookProxy &&
+                        !target.config.endpoints.modify_webhook_with_token
+                          ?.allowed
+                          ? "hidden"
+                          : ""
+                      }
                     >
                       <CoolIcon icon="Edit_Pencil_01" />
                     </button>
@@ -1300,7 +1533,7 @@ export default function Index() {
                           )}
                           onClick={async () => {
                             const res = await fetch(
-                              `${apiUrl(BRoutes.backups(backup.id))}?data=true`,
+                              `${apiUrl(BRoutes.backups(backup.id))}?data=true&refresh_attachment_urls=true`,
                               { method: "GET" },
                             );
                             if (!res.ok) {
@@ -1396,6 +1629,7 @@ export default function Index() {
               );
             })
           )}
+          <DragLabel drag={drag} />
           <div className="px-4">
             {!isLanding ? (
               <Dialog.Root
@@ -1544,6 +1778,13 @@ export default function Index() {
                   >
                     API
                   </a>
+                  <Link
+                    to="/blog/discohook-alternative"
+                    className="underline hover:no-underline"
+                    target="_blank"
+                  >
+                    Blog
+                  </Link>
                   {location.hostname === "discohook.app" && (
                     <span>Email: "hello" at {location.hostname}</span>
                   )}

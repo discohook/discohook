@@ -1,7 +1,14 @@
 import { ButtonStyle, ComponentType } from "discord-api-types/v10";
-import type { LinkQueryData, QueryData } from "~/types/QueryData";
+import {
+  LinkEmbedStrategy,
+  type LinkQueryData,
+  type QueryData,
+} from "~/types/QueryData";
 
 export const WEBHOOK_TOKEN_RE = /^[\w-]+$/;
+
+export const WEBHOOK_PATH_RE =
+  /^\/api(?:\/v\d+)?\/webhooks\/(\d+)\/([\w-]+)(?:\?thread_id=(\d+))?$/;
 
 export const WEBHOOK_URL_RE =
   /^https?:\/\/(?:www\.|ptb\.|canary\.)?discord(?:app)?\.com\/api(?:\/v\d+)?\/webhooks\/(\d+)\/([\w-]+)(?:\?thread_id=(\d+))?$/;
@@ -93,13 +100,14 @@ export const INDEX_FAILURE_MESSAGE: QueryData["messages"][number] = {
 
 export const LINK_INDEX_EMBED: LinkQueryData["embed"] = {
   data: {
+    strategy: LinkEmbedStrategy.Link,
     provider: {
       name: "For Deluxe Eyes Only",
       url: "https://discohook.app/donate",
     },
     title: "Where am I?",
     description: [
-      "Welcome to the super special Discohook link embed editor! Deluxe members are able to leverage this page to create beautiful embeds that they can use anywhere on Discord. These embeds can even include videos!",
+      "Welcome to the super special Discohook link preview editor! Deluxe members are able to leverage this page to create beautiful embeds that they can use anywhere on Discord. These embeds can even include videos!",
       "",
       "To save your embed and get posting, type a name in the box on the left, then click Save. Copy your link with the Copy Link button.",
     ].join("\n"),
@@ -119,3 +127,13 @@ export const MAX_ACTION_ROW_WIDTH = 5;
 export const MAX_GALLERY_ITEMS = 10;
 export const MAX_TOTAL_COMPONENTS = 40;
 export const MAX_TOTAL_COMPONENTS_CHARACTERS = 4000;
+
+// Attachments
+// as of september 3 2026
+// https://docs.discord.com/developers/change-log#default-file-upload-limit-increase
+export const MAX_FILE_SIZE_DEFAULT = 20 * 1024 * 1024;
+// export const MAX_FILE_SIZE_TIER_1 = MAX_FILE_SIZE_DEFAULT;
+export const MAX_FILE_SIZE_TIER_2 = 50 * 1024 * 1024;
+export const MAX_FILE_SIZE_TIER_3 = 100 * 1024 * 1024;
+// doesn't properly exist yet
+// export const MAX_FILE_SIZE_PURCHASED = 250 * 1024 * 1024;

@@ -34,7 +34,7 @@ import {
   type TargetKey,
   type TargetMap,
 } from "./MessageSendModal";
-import { Modal, type ModalProps, PlainModalHeader } from "./Modal";
+import { Modal, type ModalProps } from "./Modal";
 
 // Reset existing targets and add from the backup (if any)
 export const setTargets = async (
@@ -175,12 +175,23 @@ export const MessageBackupsModal = (
 
   const [editingBackup, setEditingBackup] = useState(false);
   return (
-    <Modal {...props}>
-      <PlainModalHeader>{t("backups")}</PlainModalHeader>
+    <Modal title={t("backups")} {...props} size="lg">
       <BackupEditModal
         open={editingBackup}
         setOpen={setEditingBackup}
         backup={backup}
+        onSave={(updated) => {
+          if (backup) {
+            backup.name = updated.name;
+            backup.nextRunAt = updated.nextRunAt;
+            backup.previewImageUrl = updated.previewImageUrl;
+            backup.scheduled = updated.scheduled;
+            backup.updatedAt = updated.updatedAt;
+            // update state without re-fetching
+            setBackups([...(backups ?? [])]);
+          }
+          setEditingBackup(false);
+        }}
       />
       {error}
       {user ? (
@@ -405,7 +416,7 @@ export const MessageBackupsModal = (
                               }
                               const loadedBackup =
                                 await backupFetcher.loadAsync(
-                                  `${apiUrl(BRoutes.backups(b.id))}?data=true`,
+                                  `${apiUrl(BRoutes.backups(b.id))}?data=true&refresh_attachment_urls=true`,
                                 );
                               // Always true, this is just a type guard
                               if ("data" in loadedBackup && loadedBackup.data) {
@@ -447,7 +458,7 @@ export const MessageBackupsModal = (
                               }
                               const loadedBackup =
                                 await backupFetcher.loadAsync(
-                                  `${apiUrl(BRoutes.backups(b.id))}?data=true`,
+                                  `${apiUrl(BRoutes.backups(b.id))}?data=true&refresh_attachment_urls=true`,
                                 );
                               // Always true, this is just a type guard
                               if ("data" in loadedBackup && loadedBackup.data) {
@@ -507,6 +518,7 @@ export const MessageBackupsModal = (
                   .fill(undefined)
                   .map((_, i) => (
                     <div
+                      // biome-ignore lint/suspicious/noArrayIndexKey: no real key available
                       key={`backup-skeleton-${i}`}
                       className="rounded-lg border border-border-normal dark:border-border-normal-dark bg-gray-200 dark:bg-gray-800 p-2 flex transition gap-2"
                     >

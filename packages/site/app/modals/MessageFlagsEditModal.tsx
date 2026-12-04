@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "~/components/Button";
 import { BigCheckbox } from "~/components/Checkbox";
 import type { QueryData } from "~/types/QueryData";
-import { Modal, ModalFooter, type ModalProps, PlainModalHeader } from "./Modal";
+import { Modal, ModalFooter, type ModalProps } from "./Modal";
 
 export const MessageFlagsEditModal = (
   props: ModalProps & {
@@ -19,8 +19,7 @@ export const MessageFlagsEditModal = (
     messageIndex !== undefined ? data.messages[messageIndex] : undefined;
 
   return (
-    <Modal {...props}>
-      <PlainModalHeader>{t("flags")}</PlainModalHeader>
+    <Modal title={t("flags")} {...props}>
       <div className="space-y-2">
         <p>{t("messageFlagsNote")}</p>
         {message
@@ -88,10 +87,7 @@ export const MessageFlagsEditModal = (
             })()
           : null}
         <ModalFooter className="flex gap-2 flex-wrap">
-          <Button
-            className="ltr:ml-auto rtl:mr-auto"
-            onClick={() => props.setOpen(false)}
-          >
+          <Button className="ms-auto" onClick={() => props.setOpen(false)}>
             {t("ok")}
           </Button>
         </ModalFooter>

@@ -1,7 +1,7 @@
 import type { DiscordErrorData } from "@discordjs/rest";
-import { Form, useActionData } from "react-router";
 import { useEffect, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
+import { Form, useActionData } from "react-router";
 import { Button } from "~/components/Button";
 import { useError } from "~/components/Error";
 import { linkClassName } from "~/components/preview/Markdown";
@@ -33,7 +33,7 @@ export const BotCreateModal = (props: ModalProps) => {
   }, [actionData, props.setOpen]);
 
   return (
-    (<Modal title={t("createBot.title")} {...props}>
+    <Modal title={t("createBot.title")} {...props}>
       <Form action="/me/bots" method="POST">
         {error}
         <div>
@@ -45,6 +45,7 @@ export const BotCreateModal = (props: ModalProps) => {
                 components={[
                   // biome-ignore lint/a11y/useAnchorContent: Content provided in render
                   <a
+                    key="0"
                     href="https://discord.com/developers/applications"
                     className={linkClassName}
                     target="_blank"
@@ -86,7 +87,7 @@ export const BotCreateModal = (props: ModalProps) => {
           {application ? (
             <>
               <img
-                className="rounded-full my-auto w-8 h-8 ltr:mr-3 rtl:ml-3"
+                className="rounded-full my-auto size-8 me-3"
                 src={botAppAvatar(
                   {
                     applicationId: application.id,
@@ -112,7 +113,7 @@ export const BotCreateModal = (props: ModalProps) => {
             </>
           ) : (
             <>
-              <div className="rounded-full my-auto w-8 h-8 ltr:mr-3 rtl:ml-3 bg-gray-400 dark:bg-gray-600" />
+              <div className="rounded-full my-auto size-8 me-3 bg-gray-400 dark:bg-gray-600" />
               <div className="my-auto">
                 <div className="rounded-full truncate bg-gray-400 dark:bg-gray-600 w-36 h-4" />
               </div>
@@ -125,6 +126,6 @@ export const BotCreateModal = (props: ModalProps) => {
           </Button>
         </div>
       </Form>
-    </Modal>)
+    </Modal>
   );
 };

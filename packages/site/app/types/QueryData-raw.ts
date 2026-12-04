@@ -14,12 +14,16 @@ import { z } from "zod/v3";
 import { ZodAPITopLevelComponentRaw } from "./components-raw";
 import { ZodMessageFlags } from "./discord";
 
-/**
- * Discord may not return `null` but it will accept the value in payloads.
- * We're modifying this type to maintain compatibility with prior Discohook
- * versions, which used `null` instead of `undefined`.
- */
-export type APIEmbed = Omit<_APIEmbed, "color"> & { color?: number | null };
+export type APIEmbed = Omit<_APIEmbed, "color"> & {
+  /**
+   * Discord may not return `null` but it will accept the value in payloads.
+   * We're modifying this type to maintain compatibility with prior Discohook
+   * versions, which used `null` instead of `undefined`.
+   */
+  color?: number | null;
+  /** editor-only identifier */
+  _key?: string;
+};
 
 /** Extending for internal state */
 export type APIAttachment = _APIAttachment & {
@@ -30,8 +34,6 @@ export type APIAttachment = _APIAttachment & {
    * know when it's appropriate to remove it
    */
   placement_count?: number;
-  /** allows us to wait until execution to prepend SPOILER_ */
-  spoiler?: boolean;
 };
 
 export const ZodAPIEmbed: z.ZodType<APIEmbed> = z.object({
@@ -98,6 +100,7 @@ export type QueryDataVersion = "d2";
 
 export enum TargetType {
   Webhook = 1,
+  WebhookProxy = 4,
   Bot = 2,
   FluxerWebhook = 3,
 }
@@ -105,6 +108,13 @@ export enum TargetType {
 export interface TargetWebhook {
   type?: TargetType.Webhook;
   url: string;
+}
+
+export interface TargetWebhookProxy {
+  type: TargetType.WebhookProxy;
+  origin: string;
+  id: string;
+  token: string;
 }
 
 // Token intentionally omitted because we do not store them on the server.
@@ -122,7 +132,11 @@ export interface TargetFluxerWebhook {
   token: string;
 }
 
-export type QueryDataTarget = TargetWebhook | TargetBot | TargetFluxerWebhook;
+export type QueryDataTarget =
+  | TargetWebhook
+  | TargetWebhookProxy
+  | TargetBot
+  | TargetFluxerWebhook;
 
 export interface QueryDataRaw {
   version?: QueryDataVersion;

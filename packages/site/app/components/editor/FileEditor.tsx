@@ -5,8 +5,11 @@ import {
 } from "discord-api-types/v10";
 import { useTranslation } from "react-i18next";
 import { twJoin } from "tailwind-merge";
+import type { SetDraftFile } from "~/modals/UploadFileModal";
 import type { DraftFile } from "~/routes/_index";
 import type { QueryData } from "~/types/QueryData";
+import type { ComponentPath } from "~/util/componentTree";
+import type { DragManager } from "~/util/drag";
 import {
   attachmentFromFile,
   fileInputChangeHandler,
@@ -25,18 +28,22 @@ export const FileEditor: React.FC<{
   component: APIFileComponent;
   parent: APIContainerComponent | undefined;
   index: number;
+  path: ComponentPath;
   data: QueryData;
   setData: React.Dispatch<QueryData>;
+  drag?: DragManager;
   open?: boolean;
   files: DraftFile[];
-  setFiles: React.Dispatch<React.SetStateAction<DraftFile[]>>;
+  setFiles: SetDraftFile;
 }> = ({
   message,
   component,
   parent,
   index: i,
+  path,
   data,
   setData,
+  drag,
   open,
   files,
   setFiles,
@@ -57,8 +64,10 @@ export const FileEditor: React.FC<{
       component={component}
       parent={parent}
       index={i}
+      path={path}
       data={data}
       setData={setData}
+      drag={drag}
       open={open}
       files={files}
     >
@@ -159,6 +168,51 @@ export const FileEditor: React.FC<{
             }}
           />
         ) : null}
+      </div>
+    </TopLevelComponentEditorContainer>
+  );
+};
+
+export const FileEditorDud: React.FC<{
+  message: QueryData["messages"][number];
+  component: APIFileComponent;
+  parent: APIContainerComponent | undefined;
+  index: number;
+  path: ComponentPath;
+  data: QueryData;
+  setData: React.Dispatch<QueryData>;
+  drag?: DragManager;
+  open?: boolean;
+  files: DraftFile[];
+}> = ({
+  message,
+  component,
+  parent,
+  index: i,
+  path,
+  data,
+  setData,
+  drag,
+  open,
+  files,
+}) => {
+  const { t } = useTranslation();
+  return (
+    <TopLevelComponentEditorContainer
+      t={t}
+      message={message}
+      component={component}
+      parent={parent}
+      index={i}
+      path={path}
+      data={data}
+      setData={setData}
+      drag={drag}
+      open={open}
+      files={files}
+    >
+      <div className="space-y-2">
+        <p>The file component cannot be used in this context.</p>
       </div>
     </TopLevelComponentEditorContainer>
   );
