@@ -11,9 +11,10 @@ import {
   ScheduledRunStatus,
 } from "~/store.server";
 import type { Env } from "~/types/env";
-import { TargetType } from "~/types/QueryData-raw";
+import { TargetType, type TargetWebhookProxy } from "~/types/QueryData-raw";
 import { WEBHOOK_URL_RE } from "~/util/constants";
 import { isDiscordError } from "~/util/discord";
+import { allowedOrigins } from "~/util/discord/alt-hosts";
 import { type MinimalTarget, submitMessage } from "~/util/submitMessage";
 import { snowflakeAsString, zxParseQuery } from "~/util/zod";
 
@@ -84,16 +85,29 @@ export class DurableScheduler implements DurableObject {
                 }
               : undefined;
           }
-          // case TargetType.WebhookProxy:
-          //   return {
-          //     type: target.type,
-          //     origin: target.origin,
-          //     webhook: {
-          //       id: target.id,
-          //       token: target.token,
-          //       application_id: null,
-          //     },
-          //   };
+          // TODO: We don't consider allowed host config here, but it shouldn't
+          // be necessary, since every host must allow executing webhooks, which
+          // is all the scheduler can do right now.
+          case TargetType.WebhookProxy: {
+            const t = target as unknown as TargetWebhookProxy;
+            if (
+              !t.origin ||
+              !t.id ||
+              !t.token ||
+              !allowedOrigins.includes(t.origin)
+            ) {
+              return undefined;
+            }
+            return {
+              type: t.type,
+              origin: t.origin,
+              webhook: {
+                id: t.id,
+                token: t.token,
+                application_id: null,
+              },
+            };
+          }
           default:
             return undefined;
         }
