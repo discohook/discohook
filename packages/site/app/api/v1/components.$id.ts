@@ -527,9 +527,18 @@ export const action = async ({ request, context, params }: ActionArgs) => {
     }
   } catch (e) {
     if (e instanceof Response) throw e;
+    // in lieu of equivalence to DataWithResponseInit: we should probably fix
+    // this higher up in the block, but this works for now
+    // @ts-expect-error
+    if ("type" in e && e.type === "DataWithResponseInit" && e.data && e.init) {
+      throw e;
+    }
 
     const eid = Math.floor(Math.random() * 10000);
-    console.error(`Component ${request.method} error: ${eid}`, e);
+    console.error(
+      `Component ${request.method} error: ${eid}`,
+      e instanceof Error ? e : JSON.stringify(e),
+    );
     throw respond(
       json(
         {
