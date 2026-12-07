@@ -196,7 +196,7 @@ export const MessageBackupsModal = (
       {error}
       {user ? (
         <div>
-          <p className="-mt-2 mb-2">
+          <p className="mb-2">
             <Link to="/me/backups" target="_blank" className={linkClassName}>
               {t("manageBackups")}
             </Link>

@@ -133,7 +133,7 @@ export const FlowEditModal = (
       )}
       {error}
       {flow && setFlow && (
-        <div className="-mt-2">
+        <div>
           <div className="-mx-2">
             {flow.actions.length > 0 && (
               <div className="space-y-2">
