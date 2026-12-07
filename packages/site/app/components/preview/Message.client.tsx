@@ -17,8 +17,10 @@ import type { LinkEmbedStrategy, QueryData } from "~/types/QueryData";
 import { TargetType, type APIEmbed } from "~/types/QueryData-raw";
 import type { CacheManager } from "~/util/cache/CacheManager";
 import { cdn, isComponentsV2 } from "~/util/discord";
+import type { TFunction } from "~/types/i18next";
 import type { Settings } from "~/util/localstorage";
 import { PostChannelIcon } from "../icons/channel";
+import { SilentMessageIcon } from "../icons/message";
 import { Svg } from "../icons/Svg";
 import { AutoTopLevelComponentPreview } from "./Container";
 import { Embed, getImageUri } from "./Embed";
@@ -26,6 +28,7 @@ import { FileAttachment } from "./FileAttachment";
 import { Gallery } from "./Gallery";
 import { Markdown } from "./Markdown";
 import { MessageDivider } from "./MessageDivider.client";
+import { Poll } from "./poll";
 
 export enum AuthorType {
   /** A user. */
@@ -97,20 +100,21 @@ export const UsernameBadge = ({
   </span>
 );
 
-export const UsernameBadgeWithTooltip = ({
+const BadgeTooltip = ({
   tooltip,
   delay = 0,
   triggerClassName = "",
-  ...badgeProps
-}: UsernameBadgeProps & {
+  children,
+}: {
   tooltip: string;
   delay?: number;
   triggerClassName?: string;
+  children: React.ReactNode;
 }) => (
   <Tooltip.Provider delay={delay}>
     <Tooltip.Root>
       <Tooltip.Trigger aria-label={tooltip} className={triggerClassName}>
-        <UsernameBadge {...badgeProps} />
+        {children}
       </Tooltip.Trigger>
       <Tooltip.Portal>
         <Tooltip.Positioner
@@ -159,6 +163,34 @@ export const UsernameBadgeWithTooltip = ({
       </Tooltip.Portal>
     </Tooltip.Root>
   </Tooltip.Provider>
+);
+
+export const UsernameBadgeWithTooltip = ({
+  tooltip,
+  delay = 0,
+  triggerClassName = "",
+  ...badgeProps
+}: UsernameBadgeProps & {
+  tooltip: string;
+  delay?: number;
+  triggerClassName?: string;
+}) => (
+  <BadgeTooltip
+    tooltip={tooltip}
+    delay={delay}
+    triggerClassName={triggerClassName}
+  >
+    <UsernameBadge {...badgeProps} />
+  </BadgeTooltip>
+);
+
+const SilentMessageBadge = ({ t }: { t: TFunction }) => (
+  <BadgeTooltip
+    tooltip={t("silentMessageNote")}
+    triggerClassName="m-0 inline-flex size-4 shrink-0 items-center justify-center border-0 bg-transparent p-0 align-middle leading-none text-inherit appearance-none"
+  >
+    <SilentMessageIcon />
+  </BadgeTooltip>
 );
 
 export const Message: React.FC<{
@@ -240,6 +272,7 @@ export const Message: React.FC<{
     message.author?.flags &&
     new UserFlagsBitField(message.author.flags).has(UserFlags.VerifiedBot);
   const flags = new MessageFlagsBitField(BigInt(message.flags ?? 0));
+  const isSilent = flags.has(MessageFlags.SuppressNotifications);
 
   const showProfile =
     !!forceSeparateAuthor ||
@@ -369,6 +402,11 @@ export const Message: React.FC<{
               <span className="font-medium ml-1 cursor-default text-xs align-baseline text-[#5C5E66] dark:text-[#949BA4]">
                 {t("todayAt", { replace: { date: date ?? new Date() } })}
               </span>
+              {isSilent && (
+                <span className="ml-1">
+                  <SilentMessageBadge t={t} />
+                </span>
+              )}
             </p>
           )}
           <div
@@ -410,6 +448,11 @@ export const Message: React.FC<{
                     {username}
                   </span>
                 </span>
+                {isSilent && (
+                  <span className="mr-1 indent-0">
+                    <SilentMessageBadge t={t} />
+                  </span>
+                )}
               </h3>
             )}
             {message.content && (
@@ -444,6 +487,11 @@ export const Message: React.FC<{
                     setImageModalData={setImageModalData}
                   />
                 )}
+              </div>
+            )}
+            {!!message.poll && !isComponentsV2(message) && (
+              <div className="mt-1">
+                <Poll t={t} poll={message.poll} />
               </div>
             )}
             {embeds.length > 0 && !flags.has(MessageFlags.SuppressEmbeds) && (
