@@ -99,8 +99,8 @@ export const loader = async ({ request, params, context }: LoaderArgs) => {
     // add urls to refresh and automatically refresh the chunk then reset
     // if it's about to "overflow"
     const addUrl = async (url: string, replace: (newUrl: string) => void) => {
-      if (dev) console.log(`Handling ${url}`);
       if (!isDiscordAttachmentUrl(url)) return;
+      if (dev) console.log(`Checking ${url} for expiry`);
       // skip future attempts at refreshing if the endpoint failed once
       if (refreshFailed) return;
 
