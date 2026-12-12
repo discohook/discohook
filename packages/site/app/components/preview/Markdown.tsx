@@ -11,6 +11,7 @@ import {
   type Resolutions,
   type ResolvableAPIChannelType,
 } from "~/util/cache/CacheManager";
+import { renderAnsi } from "~/util/ansi";
 import { cdn, cdnImgAttributes } from "~/util/discord";
 import { highlightCode } from "~/util/highlighting";
 import { getRelativeDateFormat } from "~/util/markdown/dates";
@@ -260,6 +261,14 @@ const codeBlockRule = defineRule({
     };
   },
   render(capture) {
+    if (capture.language?.toLowerCase() === "ansi") {
+      return (
+        <pre className="mt-[6px] max-w-[90%] bg-clip-border">
+          <code className={codeBlockStyle}>{renderAnsi(capture.content)}</code>
+        </pre>
+      );
+    }
+
     const html = highlightCode(capture.content, capture.language);
     return (
       <pre className="mt-[6px] max-w-[90%] bg-clip-border">
