@@ -36,6 +36,7 @@ import {
 import { ZodAPIMessageActionRowComponent } from "~/types/components";
 import { hasGuildOnlyActions, refineZodDraftFlowMax } from "~/types/flows";
 import type { APIComponentInMessageActionRow } from "~/types/QueryData";
+import type { ComponentPath } from "~/util/componentTree";
 import { isComponentsV2, isDiscordError } from "~/util/discord";
 import { type ActionArgs, jsonR } from "~/util/loader";
 import { userIsPremium } from "~/util/users";
@@ -439,7 +440,7 @@ export const action = async ({ request, context, params }: ActionArgs) => {
             }
             if (message.components && message.components.length !== 0) {
               const components = message.components;
-              let path: number[] | undefined;
+              let path: ComponentPath | undefined;
               try {
                 ({ path } = getActionRowComponentPath(
                   components,
