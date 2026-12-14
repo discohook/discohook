@@ -222,7 +222,7 @@ interface GetPermissionsData {
   permissions: string;
 }
 
-const getInteractionUserChannelPermissions = async (
+export const getInteractionUserChannelPermissions = async (
   ctx: InteractionContext,
   channelId: string,
 ) => {

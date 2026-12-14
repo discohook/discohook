@@ -196,7 +196,7 @@ export const IndividualComponentEditor: React.FC<{
 
   return (
     <div className="flex text-base text-gray-600 dark:text-gray-400 rounded-lg bg-blurple/10 hover:bg-blurple/15 border border-blurple/30 shadow hover:shadow-lg transition font-semibold select-none">
-      {rowPath && message ? (
+      {rowPath && message && drag ? (
         <div
           className={twJoin(
             "touch-none shrink-0 my-auto ms-2 text-lg flex items-center",

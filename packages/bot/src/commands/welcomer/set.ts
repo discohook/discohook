@@ -135,6 +135,15 @@ export const welcomerSetupEntry: ChatInputAppCommandCallback<true> = async (
           );
           return;
         }
+        if (
+          !webhook.guild_id ||
+          webhook.guild_id !== ctx.interaction.guild_id
+        ) {
+          await ctx.followup.editOriginalMessage({
+            content: "That webhook belongs to a different server.",
+          });
+          return;
+        }
         if (!webhook.token) {
           await ctx.followup.editOriginalMessage({
             content:

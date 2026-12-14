@@ -10,7 +10,10 @@ import type {
 } from "../../components.js";
 import { parseAutoComponentId } from "../../util/components.js";
 import { getUserTag } from "../../util/user.js";
-import { getWebhookInfoEmbed } from "./webhookInfo.js";
+import {
+  getInteractionUserChannelPermissions,
+  getWebhookInfoEmbed,
+} from "./webhookInfo.js";
 
 export const webhookDeleteEntryCallback: ChatInputAppCommandCallback<
   true
@@ -81,13 +84,6 @@ export const webhookDeleteEntryCallback: ChatInputAppCommandCallback<
 };
 
 export const webhookDeleteConfirm: ButtonCallback = async (ctx) => {
-  if (!ctx.userPermissons.has(PermissionFlags.ManageWebhooks)) {
-    return ctx.updateMessage({
-      content: ctx.t("webhookDelete.forbidden"),
-      embeds: [],
-      components: [],
-    });
-  }
   const { webhookId } = parseAutoComponentId(
     ctx.interaction.data.custom_id,
     "webhookId",
@@ -96,6 +92,26 @@ export const webhookDeleteConfirm: ButtonCallback = async (ctx) => {
   if (!webhook.guild_id || webhook.guild_id !== ctx.interaction.guild_id) {
     return ctx.updateMessage({
       content: ctx.t("webhookDelete.wrongServer"),
+      embeds: [],
+      components: [],
+    });
+  }
+  if (!webhook.channel_id) {
+    return ctx.updateMessage({
+      // content: ctx.t("webhookDelete.cannotCheck"),
+      content:
+        "Webhook has no associated channel, so I cannot verify your permissions",
+      embeds: [],
+      components: [],
+    });
+  }
+  const permissions = await getInteractionUserChannelPermissions(
+    ctx,
+    webhook.channel_id,
+  );
+  if (!permissions.has(PermissionFlags.ManageWebhooks)) {
+    return ctx.updateMessage({
+      content: ctx.t("webhookDelete.forbidden"),
       embeds: [],
       components: [],
     });
