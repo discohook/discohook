@@ -3,13 +3,19 @@ import {
   type APIButtonComponentWithSKUId,
   type APIButtonComponentWithURL,
   type APIChannelSelectComponent,
+  type APICollapsibleComponent,
+  type APICollapsibleItem,
   type APIComponentInMessageActionRow,
   type APIContainerComponent,
   type APIFileComponent,
   type APIMediaGalleryComponent,
   type APIMediaGalleryItem,
   type APIMentionableSelectComponent,
+  type APIMenuActionItemComponentWithCustomId,
+  type APIMenuActionItemComponentWithURL,
   type APIMessageComponentEmoji,
+  type APIOverflowMenuComponent,
+  type APIOverflowMenuGroup,
   type APIRoleSelectComponent,
   type APISectionAccessoryComponent,
   type APISectionComponent,
@@ -22,8 +28,10 @@ import {
   ButtonStyle,
   ChannelType,
   ComponentType,
+  MenuActionItemStyle,
   SelectMenuDefaultValueType,
   SeparatorSpacingSize,
+  ThumbnailSize,
 } from "discord-api-types/v10";
 import { z } from "zod/v3";
 
@@ -100,6 +108,54 @@ export const ZodAPIButtonComponent = z.discriminatedUnion("style", [
   ZodAPIButtonComponentWithURLRaw,
   ZodAPIButtonComponentWithSkuIdRaw,
 ]);
+
+export const ZodAPIMenuActionItemComponentWithCustomIdBaseRaw = z.object({
+  type: z.literal(ComponentType.MenuActionItem),
+  label: z.string(),
+  emoji: ZodPartialEmoji.optional(),
+  custom_id: z.string(),
+  disabled: z.oboolean(),
+  description: z.ostring(),
+}) satisfies z.ZodType<Omit<APIMenuActionItemComponentWithCustomId, "style">>;
+
+export const ZodAPIMenuActionItemComponentWithURLRaw = z.object({
+  type: z.literal(ComponentType.MenuActionItem),
+  style: z.literal(MenuActionItemStyle.Link),
+  label: z.string(),
+  emoji: ZodPartialEmoji.optional(),
+  url: z.string(),
+  custom_id: z.ostring(),
+  disabled: z.oboolean(),
+  description: z.ostring(),
+}) satisfies z.ZodType<APIMenuActionItemComponentWithURL>;
+
+export const ZodAPIMenuActionItemComponentWithCustomIdDefaultRaw = z
+  .object({ style: z.literal(MenuActionItemStyle.Default) })
+  .merge(
+    ZodAPIMenuActionItemComponentWithCustomIdBaseRaw,
+  ) satisfies z.ZodType<APIMenuActionItemComponentWithCustomId>;
+
+export const ZodAPIMenuActionItemComponentWithCustomIdDangerRaw = z
+  .object({ style: z.literal(MenuActionItemStyle.Danger) })
+  .merge(
+    ZodAPIMenuActionItemComponentWithCustomIdBaseRaw,
+  ) satisfies z.ZodType<APIMenuActionItemComponentWithCustomId>;
+
+export const ZodAPIMenuActionItemComponent = z.discriminatedUnion("style", [
+  ZodAPIMenuActionItemComponentWithCustomIdDefaultRaw,
+  ZodAPIMenuActionItemComponentWithCustomIdDangerRaw,
+  ZodAPIMenuActionItemComponentWithURLRaw,
+]);
+
+export const ZodAPIOverflowMenuGroupRaw = z.object({
+  label: z.string().optional(),
+  components: ZodAPIMenuActionItemComponent.array(),
+}) satisfies z.ZodType<APIOverflowMenuGroup>;
+
+export const ZodAPIOverflowMenuComponentRaw = z.object({
+  type: z.literal(ComponentType.OverflowMenu),
+  groups: ZodAPIOverflowMenuGroupRaw.array(),
+}) satisfies z.ZodType<APIOverflowMenuComponent>;
 
 export const ZodAPIStringSelectMenuComponentRaw = z.object({
   type: z.literal(ComponentType.StringSelect),
@@ -220,6 +276,7 @@ export const ZodAPIMessageActionRowComponentRaw = z
       z.literal(ComponentType.RoleSelect),
       z.literal(ComponentType.StringSelect),
       z.literal(ComponentType.UserSelect),
+      z.literal(ComponentType.OverflowMenu),
     ]),
   })
   .passthrough()
@@ -230,7 +287,9 @@ export const ZodAPIMessageActionRowComponentRaw = z
     const schema =
       val.type === ComponentType.Button
         ? ZodAPIButtonComponent
-        : ZodAPISelectMenuComponentRaw;
+        : val.type === ComponentType.OverflowMenu
+          ? ZodAPIOverflowMenuComponentRaw
+          : ZodAPISelectMenuComponentRaw;
 
     const parsed = schema.safeParse(val);
     if (!parsed.success) {
@@ -242,7 +301,9 @@ export const ZodAPIMessageActionRowComponentRaw = z
     const schema =
       val.type === ComponentType.Button
         ? ZodAPIButtonComponent
-        : ZodAPISelectMenuComponentRaw;
+        : val.type === ComponentType.OverflowMenu
+          ? ZodAPIOverflowMenuComponentRaw
+          : ZodAPISelectMenuComponentRaw;
 
     const parsed = schema.parse(val);
     return parsed;
@@ -268,16 +329,27 @@ export const ZodAPIUnfurledMediaItemRaw = z.object({
   content_type: z.ostring(),
 }) satisfies z.ZodType<APIUnfurledMediaItem>;
 
+export const ZodAPIThumbnailSize = z.union([
+  // default
+  z.literal(ThumbnailSize.LargeResponsive),
+  z.literal(ThumbnailSize.Large),
+  z.literal(ThumbnailSize.MediumResponsive),
+  z.literal(ThumbnailSize.Medium),
+  z.literal(ThumbnailSize.Small),
+]);
+
 export const ZodAPIThumbnailComponentRaw = z.object({
   id: z.onumber(),
   type: z.literal(ComponentType.Thumbnail),
   media: ZodAPIUnfurledMediaItemRaw,
   description: z.ostring().nullable(),
   spoiler: z.oboolean(),
+  size: ZodAPIThumbnailSize.optional(),
 }) satisfies z.ZodType<APIThumbnailComponent>;
 
 export const ZodAPISectionAccessoryComponentRaw = z.union([
   ZodAPIButtonComponent,
+  ZodAPIOverflowMenuComponentRaw,
   ZodAPIThumbnailComponentRaw,
 ]) satisfies z.ZodType<APISectionAccessoryComponent>;
 
@@ -314,6 +386,29 @@ export const ZodAPISeparatorComponentRaw = z.object({
   spacing: z.nativeEnum(SeparatorSpacingSize).optional(),
 }) satisfies z.ZodType<APISeparatorComponent>;
 
+// currently same as ComponentInContainer, except collapsibles can't contain themselves
+export const ZodAPIComponentInCollapsibleItemRaw = z.union([
+  ZodAPIActionRowComponentRaw,
+  ZodAPISectionComponentRaw,
+  ZodAPITextDisplayComponentRaw,
+  ZodAPIMediaGalleryComponentRaw,
+  ZodAPIFileComponentRaw,
+  ZodAPISeparatorComponentRaw,
+]);
+
+export const ZodAPICollapsibleItemRaw = z.object({
+  label: z.string(),
+  description: z.string().optional(),
+  expanded: z.boolean().optional(),
+  components: ZodAPIComponentInCollapsibleItemRaw.array(),
+}) satisfies z.ZodType<APICollapsibleItem>;
+
+export const ZodAPICollapsibleComponentRaw = z.object({
+  id: z.onumber(),
+  type: z.literal(ComponentType.Collapsible),
+  items: ZodAPICollapsibleItemRaw.array(),
+}) satisfies z.ZodType<APICollapsibleComponent>;
+
 export const ZodAPIComponentInContainerRaw = z.union([
   ZodAPIActionRowComponentRaw,
   ZodAPIFileComponentRaw,
@@ -321,6 +416,7 @@ export const ZodAPIComponentInContainerRaw = z.union([
   ZodAPISectionComponentRaw,
   ZodAPISeparatorComponentRaw,
   ZodAPITextDisplayComponentRaw,
+  ZodAPICollapsibleComponentRaw,
 ]);
 
 export const ZodAPIContainerComponentRaw = z.object({

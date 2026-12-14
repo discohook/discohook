@@ -102,6 +102,7 @@ export const getComponentWidth = (component: {
 }): number => {
   switch (component.type) {
     case ComponentType.Button:
+    case ComponentType.OverflowMenu:
       return 1;
     case ComponentType.StringSelect:
     case ComponentType.UserSelect:

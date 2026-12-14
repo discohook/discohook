@@ -4,6 +4,10 @@ import {
   type APIContainerComponent as _APIContainerComponent,
   type APIFileComponent as _APIFileComponent,
   type APIMentionableSelectComponent as _APIMentionableSelectComponent,
+  type APIMenuActionItemComponentWithCustomId as _APIMenuActionItemComponentWithCustomId,
+  type APIMenuActionItemComponentWithURL as _APIMenuActionItemComponentWithURL,
+  type APIOverflowMenuComponent as _APIOverflowMenuComponent,
+  type APIOverflowMenuGroup as _APIOverflowMenuGroup,
   type APIRoleSelectComponent as _APIRoleSelectComponent,
   type APISectionComponent as _APISectionComponent,
   type APIStringSelectComponent as _APIStringSelectComponent,
@@ -11,6 +15,7 @@ import {
   type APIUserSelectComponent as _APIUserSelectComponent,
   type APIActionRowComponent,
   type APIButtonComponentBase,
+  type APICollapsibleComponent,
   type APIComponentInActionRow,
   type APIMediaGalleryComponent,
   type APISectionAccessoryComponent,
@@ -70,6 +75,35 @@ export interface APIButtonComponentWithCustomId
   _key?: string;
 }
 
+export interface APIMenuActionItemComponentWithCustomId
+  extends _APIMenuActionItemComponentWithCustomId {
+  flow?: DraftFlow;
+  /** editor-only identifier */
+  _key?: string;
+}
+
+export interface APIMenuActionItemComponentWithURL
+  extends _APIMenuActionItemComponentWithURL {
+  /** editor-only identifier */
+  _key?: string;
+}
+
+export type APIMenuActionItemComponent =
+  | APIMenuActionItemComponentWithCustomId
+  | APIMenuActionItemComponentWithURL;
+
+export interface APIOverflowMenuGroup extends _APIOverflowMenuGroup {
+  components: APIMenuActionItemComponent[];
+  /** editor-only identifier */
+  _key?: string;
+}
+
+export interface APIOverflowMenuComponent extends _APIOverflowMenuComponent {
+  groups: APIOverflowMenuGroup[];
+  /** editor-only identifier */
+  _key?: string;
+}
+
 export interface APIStringSelectComponent extends _APIStringSelectComponent {
   flows?: Record<string, DraftFlow>;
   /** editor-only identifier */
@@ -121,6 +155,7 @@ export type APIAutoPopulatedSelectMenuComponent =
 
 export type APIComponentInMessageActionRow =
   | APIButtonComponent
+  | APIOverflowMenuComponent
   | APISelectMenuComponent;
 
 export type APITextDisplayComponent = WithKey<_APITextDisplayComponent>;
@@ -131,7 +166,8 @@ export type APIComponentInContainer =
   | WithKey<APIMediaGalleryComponent>
   | APISectionComponent
   | WithKey<APISeparatorComponent>
-  | APITextDisplayComponent;
+  | APITextDisplayComponent
+  | WithKey<APICollapsibleComponent>;
 
 export type APIContainerComponent = WithKey<
   _APIContainerComponent & { components: APIComponentInContainer[] }

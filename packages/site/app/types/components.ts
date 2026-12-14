@@ -6,6 +6,7 @@ import {
 } from "discord-api-types/v10";
 import { z } from "zod/v3";
 import {
+  ZodAPICollapsibleComponentRaw,
   ZodAPIContainerComponentRaw,
   ZodAPIFileComponentRaw,
   ZodAPIMediaGalleryComponentRaw,
@@ -261,4 +262,5 @@ export const ZodAPITopLevelComponent = z.union([
   ZodAPISectionComponentRaw,
   ZodAPISeparatorComponentRaw,
   ZodAPITextDisplayComponentRaw,
+  ZodAPICollapsibleComponentRaw,
 ]);

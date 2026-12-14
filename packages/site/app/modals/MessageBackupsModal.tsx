@@ -518,7 +518,6 @@ export const MessageBackupsModal = (
                   .fill(undefined)
                   .map((_, i) => (
                     <div
-                      // biome-ignore lint/suspicious/noArrayIndexKey: no real key available
                       key={`backup-skeleton-${i}`}
                       className="rounded-lg border border-border-normal dark:border-border-normal-dark bg-gray-200 dark:bg-gray-800 p-2 flex transition gap-2"
                     >
