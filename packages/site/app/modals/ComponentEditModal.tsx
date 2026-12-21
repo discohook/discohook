@@ -20,6 +20,7 @@ import { getComponentId } from "~/api/v1/log.webhooks.$webhookId.$webhookToken.m
 import { Checkbox } from "~/components/Checkbox";
 import { collapsibleStyles } from "~/components/collapsible";
 import { PopoutEmojiPicker } from "~/components/editor/EmojiPicker";
+import { OverflowMenuEditForm } from "~/components/editor/OverflowMenuEditor";
 import { type SetErrorFunction, useError } from "~/components/Error";
 import { InfoBox } from "~/components/InfoBox";
 import type { TFunction } from "~/types/i18next";
@@ -29,6 +30,7 @@ import type {
 } from "~/types/QueryData";
 import type { CacheManager } from "~/util/cache/CacheManager";
 import { isSnowflakeSafe } from "~/util/discord";
+import { asOverflowMenu, unprefixMenuItemCustomIds } from "~/util/overflowMenu";
 import { useSafeFetcher } from "~/util/loader";
 import { randomString } from "~/util/text";
 import { Button } from "../components/Button";
@@ -154,6 +156,7 @@ export const ComponentEditForm = ({
     setError?: SetErrorFunction;
     openFoundBackupsWarning?: () => void;
   }) => {
+  const menu = asOverflowMenu(component);
   const backupsWarningButton = openFoundBackupsWarning ? (
     <button
       type="button"
@@ -286,6 +289,18 @@ export const ComponentEditForm = ({
             </div>
           )}
         </>
+      ) : menu ? (
+        <OverflowMenuEditForm
+          t={t}
+          component={menu}
+          setComponent={(updated) =>
+            // Overflow menus are hidden from our component types for now
+            setComponent(updated as unknown as APIComponentInMessageActionRow)
+          }
+          cache={cache}
+          setEditingFlow={setEditingFlow}
+          backupsWarningButton={backupsWarningButton}
+        />
       ) : (
         [
           ComponentType.StringSelect,
@@ -791,7 +806,16 @@ export const ComponentEditModal = ({
             component.custom_id !== undefined &&
             componentId !== undefined
           ) {
-            setComponent({ ...component, custom_id: "" });
+            const menu = asOverflowMenu(component);
+            setComponent(
+              menu
+                ? // Items also reference the component ID
+                  (unprefixMenuItemCustomIds({
+                    ...structuredClone(menu),
+                    custom_id: "",
+                  }) as unknown as APIComponentInMessageActionRow)
+                : { ...component, custom_id: "" },
+            );
             componentFoundBackupsHook[1]({
               action: "add",
               id: String(componentId),

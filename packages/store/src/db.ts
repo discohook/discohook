@@ -9,7 +9,10 @@ import { JSONParse, JSONStringify } from "json-with-bigint";
 import postgres from "postgres";
 import * as schemaV1 from "./schema/schema-v1.js";
 import * as schema from "./schema/schema.js";
-import type { DraftFlow } from "./types/components.js";
+import {
+  type DraftFlow,
+  OverflowMenuComponentType,
+} from "./types/components.js";
 import type { PartialKVGuild } from "./types/guild.js";
 
 const getDbWithClient = (
@@ -310,6 +313,13 @@ export const ensureComponentFlows = async <
       }
       // Return valid type despite missing data
       component.data.flows = {};
+      return component;
+    }
+    case OverflowMenuComponentType: {
+      // Overflow menus were added after the flow decentralization, so they
+      // never have relational flows to migrate
+      component.data.flows = component.data.flows ?? {};
+      component.componentsToFlows = [];
       return component;
     }
     default:

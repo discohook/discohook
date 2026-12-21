@@ -33,6 +33,8 @@ import {
   getRedis,
   type HotComponent,
   launchComponentKV,
+  MenuActionItemComponentType,
+  OverflowMenuComponentType,
   type TriggerKVGuild,
   upsertDiscordUser,
 } from "store";
@@ -67,7 +69,11 @@ import {
   type APIWebhookEvent,
   WebhookEventType,
 } from "./types/webhook-events.js";
-import { getComponentId, parseAutoComponentId } from "./util/components.js";
+import {
+  getComponentId,
+  getMenuItemKey,
+  parseAutoComponentId,
+} from "./util/components.js";
 import { isDiscordError } from "./util/error.js";
 import { color } from "./util/meta.js";
 import { createREST } from "./util/rest.js";
@@ -608,6 +614,25 @@ const handleInteraction = async (
         case ComponentType.UserSelect: {
           if (component.data.type !== interaction.data.component_type) break;
           flows = [component.data.flow];
+          break;
+        }
+        case OverflowMenuComponentType: {
+          // The menu itself is never interacted with, only its items, except
+          // for the select menu used to test item flows with /debug
+          let key: string | undefined;
+          if (
+            (interaction.data.component_type as number) ===
+            MenuActionItemComponentType
+          ) {
+            key = getMenuItemKey(customId);
+          } else if (
+            DEBUG &&
+            interaction.data.component_type === ComponentType.StringSelect
+          ) {
+            key = interaction.data.values[0];
+          }
+          const flow = key ? component.data.flows?.[key] : undefined;
+          if (flow) flows = [flow];
           break;
         }
         default:

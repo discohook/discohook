@@ -26,6 +26,13 @@ import {
   SeparatorSpacingSize,
 } from "discord-api-types/v10";
 import { z } from "zod/v3";
+import {
+  type APIMenuActionItemComponent,
+  type APIOverflowMenuComponent,
+  MenuActionItemComponentType,
+  MenuActionItemStyle,
+  OverflowMenuComponentType,
+} from "~/util/overflowMenu";
 
 export const ZodPartialEmoji: z.ZodType<APIMessageComponentEmoji> = z.object({
   id: z.ostring(),
@@ -211,6 +218,38 @@ export const ZodAPISelectMenuComponentRaw = z.discriminatedUnion("type", [
   ZodAPIChannelSelectMenuComponentRaw,
 ]);
 
+// Discord validates the length limits, we just make sure the shape is right
+// so that drafts with e.g. empty labels can still be saved
+export const ZodAPIMenuActionItemComponentRaw = z.object({
+  type: z.literal(MenuActionItemComponentType),
+  id: z.onumber(),
+  custom_id: z.ostring(),
+  label: z.string(),
+  style: z.nativeEnum(MenuActionItemStyle).optional(),
+  description: z.ostring(),
+  url: z.ostring(),
+  emoji: ZodPartialEmoji.optional(),
+  disabled: z.oboolean(),
+}) satisfies z.ZodType<APIMenuActionItemComponent>;
+
+export const ZodAPIOverflowMenuGroupRaw = z.object({
+  label: z.ostring(),
+  components: ZodAPIMenuActionItemComponentRaw.array(),
+});
+
+export const ZodAPIOverflowMenuComponentRaw = z.object({
+  type: z.literal(OverflowMenuComponentType),
+  id: z.onumber(),
+  groups: ZodAPIOverflowMenuGroupRaw.array(),
+}) satisfies z.ZodType<APIOverflowMenuComponent>;
+
+const getActionRowChildSchemaRaw = (type: number) =>
+  type === ComponentType.Button
+    ? ZodAPIButtonComponent
+    : type === OverflowMenuComponentType
+      ? ZodAPIOverflowMenuComponentRaw
+      : ZodAPISelectMenuComponentRaw;
+
 export const ZodAPIMessageActionRowComponentRaw = z
   .object({
     type: z.union([
@@ -220,6 +259,7 @@ export const ZodAPIMessageActionRowComponentRaw = z
       z.literal(ComponentType.RoleSelect),
       z.literal(ComponentType.StringSelect),
       z.literal(ComponentType.UserSelect),
+      z.literal(OverflowMenuComponentType),
     ]),
   })
   .passthrough()
@@ -227,10 +267,7 @@ export const ZodAPIMessageActionRowComponentRaw = z
   // out here. We're basically doing `discriminatedUnion` ourself since Zod
   // doesn't support nesting them.
   .superRefine((val, ctx) => {
-    const schema =
-      val.type === ComponentType.Button
-        ? ZodAPIButtonComponent
-        : ZodAPISelectMenuComponentRaw;
+    const schema = getActionRowChildSchemaRaw(val.type);
 
     const parsed = schema.safeParse(val);
     if (!parsed.success) {
@@ -239,10 +276,7 @@ export const ZodAPIMessageActionRowComponentRaw = z
     }
   })
   .transform((val) => {
-    const schema =
-      val.type === ComponentType.Button
-        ? ZodAPIButtonComponent
-        : ZodAPISelectMenuComponentRaw;
+    const schema = getActionRowChildSchemaRaw(val.type);
 
     const parsed = schema.parse(val);
     return parsed;
@@ -279,7 +313,10 @@ export const ZodAPIThumbnailComponentRaw = z.object({
 export const ZodAPISectionAccessoryComponentRaw = z.union([
   ZodAPIButtonComponent,
   ZodAPIThumbnailComponentRaw,
-]) satisfies z.ZodType<APISectionAccessoryComponent>;
+  // Overflow menus are hidden from the resulting type like they are in
+  // action rows, since discord-api-types doesn't know about them yet
+  ZodAPIOverflowMenuComponentRaw,
+]) as unknown as z.ZodType<APISectionAccessoryComponent>;
 
 export const ZodAPISectionComponentRaw = z.object({
   id: z.onumber(),

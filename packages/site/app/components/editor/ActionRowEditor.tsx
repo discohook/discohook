@@ -18,6 +18,15 @@ import type { CacheManager } from "~/util/cache/CacheManager";
 import type { ComponentPath } from "~/util/componentTree";
 import { MAX_ACTION_ROW_WIDTH } from "~/util/constants";
 import type { DragManager } from "~/util/drag";
+import { isComponentsV2 } from "~/util/discord";
+import {
+  type APIOverflowMenuComponent,
+  asOverflowMenu,
+  MenuActionItemComponentType,
+  MenuActionItemStyle,
+  newMenuItemKey,
+  OverflowMenuComponentType,
+} from "~/util/overflowMenu";
 import { getStableKey } from "~/util/text";
 import { ButtonSelect } from "../ButtonSelect";
 import { useError } from "../Error";
@@ -88,6 +97,8 @@ export const getSetEditingComponentProps = ({
             data,
             setData,
             setEditingComponent,
+            // Keep targeting the same place (e.g. a section accessory)
+            setComponent: setComponent_,
           }),
         );
         return updated;
@@ -186,6 +197,9 @@ export const ActionRowEditor: React.FC<{
                     component.flow = component.flow ?? { actions: [] };
                   } else if (component.type === ComponentType.StringSelect) {
                     component.flows = component.flows ?? {};
+                  } else {
+                    const menu = asOverflowMenu(component);
+                    if (menu) menu.flows = menu.flows ?? {};
                   }
                   setEditingComponent(
                     getSetEditingComponentProps({
@@ -215,7 +229,7 @@ export const ActionRowEditor: React.FC<{
           />
         )}
 
-        <ButtonSelect<ComponentType | "linkButton">
+        <ButtonSelect<ComponentType | "linkButton" | "overflowMenu">
           name="component-type"
           options={
             interactiveComponents
@@ -255,6 +269,16 @@ export const ActionRowEditor: React.FC<{
                     value: ComponentType.ChannelSelect,
                     disabled: getRowWidth(row) > 0,
                   },
+                  // Overflow menus require components V2
+                  ...(isComponentsV2(message.data)
+                    ? [
+                        {
+                          label: t(`component.${OverflowMenuComponentType}`),
+                          value: "overflowMenu" as const,
+                          disabled: getRowWidth(row) >= MAX_ACTION_ROW_WIDTH,
+                        },
+                      ]
+                    : []),
                 ]
               : [
                   {
@@ -302,6 +326,27 @@ export const ActionRowEditor: React.FC<{
                   type,
                   custom_id: "",
                 };
+                break;
+              }
+              case "overflowMenu": {
+                const menu: APIOverflowMenuComponent = {
+                  type: OverflowMenuComponentType,
+                  groups: [
+                    {
+                      components: [
+                        {
+                          type: MenuActionItemComponentType,
+                          style: MenuActionItemStyle.Default,
+                          label: t("overflowMenu.itemN", { replace: { n: 1 } }),
+                          custom_id: newMenuItemKey(),
+                        },
+                      ],
+                    },
+                  ],
+                  flows: {},
+                };
+                // Overflow menus are hidden from our component types for now
+                submitData = menu as unknown as typeof submitData;
                 break;
               }
               default:

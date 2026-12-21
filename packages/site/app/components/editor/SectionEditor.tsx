@@ -15,6 +15,7 @@ import type { CacheManager } from "~/util/cache/CacheManager";
 import type { ComponentPath } from "~/util/componentTree";
 import { MAX_TOTAL_COMPONENTS_CHARACTERS } from "~/util/constants";
 import type { DragManager } from "~/util/drag";
+import { asOverflowMenu } from "~/util/overflowMenu";
 import { Button } from "../Button";
 import { Checkbox } from "../Checkbox";
 import { useError } from "../Error";
@@ -65,6 +66,7 @@ export const SectionEditor: React.FC<{
   const [error] = useError(t);
 
   const { accessory } = section;
+  const accessoryMenu = asOverflowMenu(accessory);
   const removeAccessory = () => {
     const siblings = (parent ?? message.data).components;
     if (!siblings) {
@@ -186,7 +188,53 @@ export const SectionEditor: React.FC<{
               <CoolIcon icon="Trash_Full" />
             </button>
           </div>
-          {accessory.type === ComponentType.Button ? (
+          {accessoryMenu ? (
+            <div>
+              <IndividualComponentEditor
+                // Overflow menus are hidden from our component types for now
+                component={accessoryMenu as unknown as APIButtonComponent}
+                index={0}
+                actionsBar={{ up: null, down: null, copy: null, delete: null }}
+                componentFoundBackupsHook={componentFoundBackupsHook}
+                row={{
+                  type: ComponentType.ActionRow,
+                  components: [accessoryMenu as unknown as APIButtonComponent],
+                }}
+                updateRow={(row) => {
+                  if (!row) return;
+
+                  const component = row.components[0];
+                  section.accessory = {
+                    ...component,
+                  } as unknown as typeof section.accessory;
+                  setData({ ...data });
+                }}
+                onClick={() => {
+                  accessoryMenu.flows = accessoryMenu.flows ?? {};
+                  const asComponent =
+                    accessoryMenu as unknown as APIButtonComponent;
+                  setEditingComponent(
+                    getSetEditingComponentProps({
+                      component: asComponent,
+                      row: {
+                        type: ComponentType.ActionRow,
+                        components: [asComponent],
+                      },
+                      componentIndex: 0,
+                      data,
+                      setData,
+                      setEditingComponent,
+                      setComponent(component) {
+                        section.accessory =
+                          component as unknown as typeof section.accessory;
+                        setData({ ...data });
+                      },
+                    }),
+                  );
+                }}
+              />
+            </div>
+          ) : accessory.type === ComponentType.Button ? (
             <div>
               <IndividualComponentEditor
                 component={accessory}

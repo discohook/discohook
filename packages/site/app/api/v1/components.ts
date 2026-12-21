@@ -11,6 +11,7 @@ import {
 } from "~/store.server";
 import { ZodAPIMessageActionRowComponent } from "~/types/components";
 import type { ActionArgs, LoaderArgs } from "~/util/loader";
+import { asOverflowMenu, toStorableOverflowMenu } from "~/util/overflowMenu";
 import { snowflakeAsString, zxParseJson } from "~/util/zod";
 
 export const loader = async ({ request, context }: LoaderArgs) => {
@@ -120,8 +121,12 @@ export const action = async ({ request, context }: ActionArgs) => {
                 defaultValues,
               };
             }
-            default:
+            default: {
+              // Overflow menus are hidden from our component types for now
+              const menu = asOverflowMenu(c);
+              if (menu) return toStorableOverflowMenu(menu);
               break;
+            }
           }
           // Shouldn't happen
           throw Error("Unsupported component type");

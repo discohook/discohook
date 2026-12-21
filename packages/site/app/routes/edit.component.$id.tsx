@@ -100,6 +100,11 @@ import {
 import { useLocalStorage } from "~/util/localstorage";
 import { isThreadMessage } from "~/util/message";
 import { submitMessage } from "~/util/submitMessage";
+import {
+  fromStorableOverflowMenu,
+  isOverflowMenu,
+  OverflowMenuComponentType,
+} from "~/util/overflowMenu";
 import { getUserAvatar, userIsPremium } from "~/util/users";
 import {
   snowflakeAsString,
@@ -676,6 +681,12 @@ export const buildStorableComponent = (
         default_values,
       };
     }
+    case OverflowMenuComponentType:
+      // Overflow menus are hidden from our component types for now
+      return fromStorableOverflowMenu(
+        component,
+        id,
+      ) as unknown as APIComponentInMessageActionRow;
     default:
       break;
   }
@@ -691,7 +702,7 @@ const isSameComponent = ({
   child: APIComponentInMessageActionRow;
   /** The component we're editing and will check against */
   component: {
-    type: APIComponentInMessageActionRow["type"];
+    type: APIComponentInMessageActionRow["type"] | OverflowMenuComponentType;
     style?: ButtonStyle;
     url?: string;
     label?: string;
@@ -776,6 +787,7 @@ const IndividualActionRowComponentChild = ({
                       [ComponentType.RoleSelect]: "Tag",
                       [ComponentType.MentionableSelect]: "Mention",
                       [ComponentType.ChannelSelect]: "Chat",
+                      [OverflowMenuComponentType]: "More_Horizontal",
                     } as Record<(typeof child)["type"], CoolIconsGlyph>
                   )[child.type]
                 }
@@ -951,7 +963,7 @@ const injectFlows = (
 export const getActionRowComponentPath = (
   components: APIMessageTopLevelComponent[],
   component: {
-    type: APIComponentInMessageActionRow["type"];
+    type: APIComponentInMessageActionRow["type"] | OverflowMenuComponentType;
     style?: ButtonStyle;
     url?: string;
     label?: string;
@@ -1000,18 +1012,22 @@ export const getActionRowComponentPath = (
         }
       } else if (
         child.type === ComponentType.Section &&
-        component.type === ComponentType.Button &&
-        child.accessory.type === component.type
+        (component.type === ComponentType.Button ||
+          component.type === OverflowMenuComponentType) &&
+        (child.accessory.type as number) === component.type
       ) {
         if (
-          isSameComponent({ child: child.accessory, component, componentId })
+          isSameComponent({
+            child: child.accessory as APIComponentInMessageActionRow,
+            component,
+            componentId,
+          })
         ) {
-          injectFlows(
-            component as APIComponentInMessageActionRow,
-            child.accessory,
-          );
+          const accessory =
+            child.accessory as unknown as APIComponentInMessageActionRow;
+          injectFlows(component as APIComponentInMessageActionRow, accessory);
           return {
-            live: child.accessory,
+            live: accessory,
             index: 0,
           };
         }
@@ -1103,7 +1119,12 @@ export const replaceComponentByPath = (
       // accessories is always 0)
       indexIndex === path.length - 2
     ) {
-      if (atIndex.accessory.type !== ComponentType.Button) return null;
+      if (
+        atIndex.accessory.type !== ComponentType.Button &&
+        !isOverflowMenu(atIndex.accessory)
+      ) {
+        return null;
+      }
       if (!replacement) {
         throw Error("Must provide replacement for section accessory");
       }
@@ -1373,7 +1394,8 @@ export default () => {
                       case ComponentType.ActionRow:
                         return simpleFindLiveComponent(c) !== undefined;
                       case ComponentType.Section:
-                        return c.accessory.type !== ComponentType.Button
+                        return c.accessory.type !== ComponentType.Button &&
+                          !isOverflowMenu(c.accessory)
                           ? false
                           : simpleFindLiveComponent({
                               type: ComponentType.ActionRow,
@@ -1440,8 +1462,9 @@ export default () => {
                                     | APISectionComponent
                                     | APIActionRowComponent<APIComponentInMessageActionRow> =>
                                     (c.type === ComponentType.Section &&
-                                      c.accessory.type ===
-                                        ComponentType.Button) ||
+                                      (c.accessory.type ===
+                                        ComponentType.Button ||
+                                        isOverflowMenu(c.accessory))) ||
                                     c.type === ComponentType.ActionRow,
                                 )
                                 .map((containerChild, containerChildI) => (
@@ -1485,7 +1508,7 @@ export default () => {
                                           component={component}
                                           componentId={component_.id}
                                           child={
-                                            // Definitely a button; see above filter
+                                            // Definitely a button or overflow menu; see above filter
                                             containerChild.accessory as APIComponentInMessageActionRow
                                           }
                                           actionsBar={{ up: null, down: null }}

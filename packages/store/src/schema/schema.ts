@@ -24,6 +24,7 @@ import type {
   DraftFlow,
   FlowAction,
   FlowActionType,
+  OverflowMenuComponentType,
 } from "../types/components.js";
 import type { TriggerEvent } from "../types/triggers.js";
 
@@ -520,7 +521,10 @@ export const discordMessageComponents = pgTable("DiscordMessageComponent", {
   createdById: snowflake("createdById"),
   updatedById: snowflake("updatedById"),
   updatedAt: date("updatedAt").$onUpdateFn(() => new Date()),
-  type: integer("type").notNull().$type<ComponentType>(),
+  // Overflow menus aren't in discord-api-types' `ComponentType` yet
+  type: integer("type")
+    .notNull()
+    .$type<ComponentType | OverflowMenuComponentType>(),
   data: json("data").notNull().$type<DraftComponent>(),
   draft: boolean("draft").notNull().default(false),
   // overrideResponsibility: boolean("overrideResponsibility")

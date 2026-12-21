@@ -6,9 +6,14 @@ import {
 } from "discord-api-types/v10";
 import { z } from "zod/v3";
 import {
+  type APIOverflowMenuComponent,
+  OverflowMenuComponentType,
+} from "~/util/overflowMenu";
+import {
   ZodAPIContainerComponentRaw,
   ZodAPIFileComponentRaw,
   ZodAPIMediaGalleryComponentRaw,
+  ZodAPIOverflowMenuComponentRaw,
   ZodAPISectionComponentRaw,
   ZodAPISeparatorComponentRaw,
   ZodAPITextDisplayComponentRaw,
@@ -211,6 +216,20 @@ export const ZodAPISelectMenuComponent = z.discriminatedUnion("type", [
   ZodAPIChannelSelectMenuComponent,
 ]);
 
+export const ZodAPIOverflowMenuComponent =
+  ZodAPIOverflowMenuComponentRaw.extend({
+    /** Editor-only `p_{id}` reference, removed before sending to Discord */
+    custom_id: z.ostring(),
+    flows: z.record(z.string(), ZodDraftFlow).optional(),
+  }) satisfies z.ZodType<APIOverflowMenuComponent>;
+
+const getActionRowChildSchema = (type: number) =>
+  type === ComponentType.Button
+    ? ZodAPIButtonComponent
+    : type === OverflowMenuComponentType
+      ? ZodAPIOverflowMenuComponent
+      : ZodAPISelectMenuComponent;
+
 export const ZodAPIMessageActionRowComponent = z
   .object({
     type: z.union([
@@ -220,6 +239,7 @@ export const ZodAPIMessageActionRowComponent = z
       z.literal(ComponentType.RoleSelect),
       z.literal(ComponentType.StringSelect),
       z.literal(ComponentType.UserSelect),
+      z.literal(OverflowMenuComponentType),
     ]),
   })
   .passthrough()
@@ -227,10 +247,7 @@ export const ZodAPIMessageActionRowComponent = z
   // out here. We're basically doing `discriminatedUnion` ourself since Zod
   // doesn't support nesting them.
   .superRefine((val, ctx) => {
-    const schema =
-      val.type === ComponentType.Button
-        ? ZodAPIButtonComponent
-        : ZodAPISelectMenuComponent;
+    const schema = getActionRowChildSchema(val.type);
 
     const parsed = schema.safeParse(val);
     if (!parsed.success) {
@@ -239,10 +256,7 @@ export const ZodAPIMessageActionRowComponent = z
     }
   })
   .transform((val) => {
-    const schema =
-      val.type === ComponentType.Button
-        ? ZodAPIButtonComponent
-        : ZodAPISelectMenuComponent;
+    const schema = getActionRowChildSchema(val.type);
 
     const parsed = schema.parse(val);
     return parsed;

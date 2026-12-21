@@ -22,6 +22,13 @@ import {
   isErrorData,
 } from "~/util/discord";
 import { jsonR, type ActionArgs } from "~/util/loader";
+import {
+  type APIOverflowMenuComponent,
+  asOverflowMenu,
+  getOverflowMenuId,
+  isOverflowMenu,
+  toStorableOverflowMenu,
+} from "~/util/overflowMenu";
 import { createREST } from "~/util/rest";
 import { snowflakeAsString, zxParseJson, zxParseParams } from "~/util/zod";
 import {
@@ -44,8 +51,12 @@ export const getComponentId = (
     | Pick<APIButtonComponentWithCustomId, "type" | "style" | "custom_id">
     | Pick<APIButtonComponentWithURL, "type" | "style" | "url">
     | Pick<APIButtonComponentWithSKUId, "type" | "style" | "sku_id">
-    | Pick<APISelectMenuComponent, "type" | "custom_id">,
+    | Pick<APISelectMenuComponent, "type" | "custom_id">
+    | Pick<APIOverflowMenuComponent, "type" | "groups" | "custom_id">,
 ) => {
+  if (isOverflowMenu(component)) {
+    return getOverflowMenuId(component);
+  }
   if (
     component.type === ComponentType.Button &&
     component.style === ButtonStyle.Link
@@ -66,9 +77,9 @@ export const getComponentId = (
   }
   if ("sku_id" in component) return undefined;
 
-  return /^p_\d+/.test(component.custom_id)
-    ? BigInt(component.custom_id.replace(/^p_/, ""))
-    : undefined;
+  // Menu action items are `p_{id}:{key}`
+  const match = component.custom_id?.match(/^p_(\d+)/);
+  return match ? BigInt(match[1]) : undefined;
 };
 
 // first second of 2015
@@ -290,8 +301,11 @@ export const action = async ({ request, context, params }: ActionArgs) => {
         const values: (typeof discordMessageComponents.$inferInsert)[] =
           storableComponents.flatMap((component) => {
             // const id = String(getComponentId(component));
-            const match =
-              "custom_id" in component
+            const menu = asOverflowMenu(component);
+            const match = menu
+              ? // Menus don't have a custom ID on Discord, only their items do
+                stored.find((c) => c.id === getOverflowMenuId(menu))
+              : "custom_id" in component
                 ? stored.find((c) => component.custom_id === `p_${c.id}`)
                 : undefined;
 
@@ -353,6 +367,13 @@ export const action = async ({ request, context, params }: ActionArgs) => {
                 break;
               }
               default:
+                if (menu) {
+                  data = toStorableOverflowMenu({
+                    groups: menu.groups,
+                    flows:
+                      match && "flows" in match.data ? match.data.flows : {},
+                  });
+                }
                 break;
             }
             // Shouldn't happen

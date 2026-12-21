@@ -38,6 +38,7 @@ import { hasGuildOnlyActions, refineZodDraftFlowMax } from "~/types/flows";
 import type { APIComponentInMessageActionRow } from "~/types/QueryData";
 import { isComponentsV2, isDiscordError } from "~/util/discord";
 import { type ActionArgs, jsonR } from "~/util/loader";
+import { asOverflowMenu, toStorableOverflowMenu } from "~/util/overflowMenu";
 import { userIsPremium } from "~/util/users";
 import { snowflakeAsString, zxParseJson, zxParseParams } from "~/util/zod";
 
@@ -280,8 +281,12 @@ export const action = async ({ request, context, params }: ActionArgs) => {
                 };
                 break;
               }
-              default:
+              default: {
+                // Overflow menus are hidden from our component types for now
+                const menu = asOverflowMenu(c);
+                if (menu) data = toStorableOverflowMenu(menu);
                 break;
+              }
             }
 
             if (!data) {

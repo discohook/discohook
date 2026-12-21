@@ -3,7 +3,8 @@ import { twJoin } from "tailwind-merge";
 import type { SetImageModalData } from "~/modals/ImageModal";
 import type { APIAttachment } from "~/types/QueryData-raw";
 import type { CacheManager } from "~/util/cache/CacheManager";
-import { PreviewButton } from "./ActionRow";
+import { asOverflowMenu } from "~/util/overflowMenu";
+import { PreviewButton, PreviewOverflowMenu } from "./ActionRow";
 import { getImageUri } from "./Embed";
 import { PreviewTextDisplay } from "./TextDisplay";
 
@@ -13,6 +14,7 @@ export const PreviewSection: React.FC<{
   cache: CacheManager | undefined;
   setImageModalData?: SetImageModalData;
 }> = ({ component, attachments, cache, setImageModalData }) => {
+  const accessoryMenu = asOverflowMenu(component.accessory);
   return (
     <div className="flex flex-col gap-1">
       <div className="flex gap-3 justify-between">
@@ -84,6 +86,8 @@ export const PreviewSection: React.FC<{
                 </button>
               </div>
             </div>
+          ) : accessoryMenu ? (
+            <PreviewOverflowMenu data={accessoryMenu} />
           ) : component.accessory.type === ComponentType.Button ? (
             <PreviewButton data={component.accessory} />
           ) : null}

@@ -32,6 +32,8 @@ import {
   getDb,
   launchComponentKV,
   makeSnowflake,
+  MenuActionItemStyle,
+  OverflowMenuComponentType,
   type StorableButtonWithUrl,
   type TriggerKVGuild,
   upsertDiscordUser,
@@ -499,7 +501,11 @@ export const debugComponentFlowPickCallback: SelectMenuCallback<true> = async (
     .setAccentColor(color)
     .addTextDisplayComponents(
       textDisplay(dedent`
-        ### ${ComponentType[component.data.type]
+        ### ${(component.data.type === OverflowMenuComponentType
+          ? // Not in discord-api-types' enum yet
+            "OverflowMenu"
+          : ComponentType[component.data.type]
+        )
           .replace(/([a-z])([A-Z])/g, "$1 $2")
           .trim()} on ${messageLink(
           ctx.interaction.channel.id,
@@ -533,7 +539,39 @@ export const debugComponentFlowPickCallback: SelectMenuCallback<true> = async (
     btn.setLabel("Take Responsibility (owner only)");
   }
 
-  if ("flows" in component.data) {
+  if (component.data.type === OverflowMenuComponentType) {
+    const componentId = component.id;
+    // Test each item's flow with a select menu since we can't send an overflow
+    // menu ourselves yet. The value is the item key, see `getMenuItemKey`.
+    const options = component.data.groups
+      .flatMap((group) => group.components)
+      .filter(
+        (item): item is typeof item & { custom_id: string } =>
+          !!item.custom_id && item.style !== MenuActionItemStyle.Link,
+      )
+      .map(
+        (item) =>
+          new StringSelectMenuOptionBuilder({
+            label: item.label,
+            value: item.custom_id,
+            description: item.description,
+            emoji: ensureValidEmoji(item.emoji, emojis),
+          }),
+      )
+      .slice(0, MAX_SELECT_OPTIONS);
+
+    if (options.length !== 0) {
+      container.addActionRowComponents((r) =>
+        r.addComponents(
+          new StringSelectMenuBuilder()
+            .setCustomId(`DBG_p_${componentId}`)
+            .setPlaceholder("Test Item Flow")
+            .addOptions(options)
+            .setMaxValues(1),
+        ),
+      );
+    }
+  } else if ("flows" in component.data) {
     const options = component.data.options
       .map((option) => {
         return new StringSelectMenuOptionBuilder({

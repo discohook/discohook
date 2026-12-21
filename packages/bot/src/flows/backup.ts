@@ -16,7 +16,14 @@ import {
 } from "discord-api-types/v10";
 import { MessageFlagsBitField } from "discord-bitflag";
 import { getDate } from "discord-snowflake";
-import type { QueryData, TriggerKVGuild } from "store";
+import {
+  type APIMenuActionItemComponent,
+  type APIOverflowMenuComponent,
+  MenuActionItemStyle,
+  OverflowMenuComponentType,
+  type QueryData,
+  type TriggerKVGuild,
+} from "store";
 import { isSnowflakeSafe } from "../commands/reactionRoles.js";
 import { cdn } from "../util/cdn.js";
 import { isActionRow } from "../util/components.js";
@@ -301,6 +308,10 @@ export const processQueryData = async (
             children: APIComponentInMessageActionRow[],
           ) => {
             for (const child of children) {
+              if (isOverflowMenu(child)) {
+                cleanOverflowMenu(child);
+                continue;
+              }
               if (
                 child.type === ComponentType.Button &&
                 (child.style === ButtonStyle.Link ||
@@ -319,6 +330,11 @@ export const processQueryData = async (
                 component.accessory.type === ComponentType.Button
               ) {
                 removeCustomIds([component.accessory]);
+              } else if (
+                component.type === ComponentType.Section &&
+                isOverflowMenu(component.accessory)
+              ) {
+                cleanOverflowMenu(component.accessory);
               }
             }
           }
@@ -328,6 +344,11 @@ export const processQueryData = async (
             row.accessory.type === ComponentType.Button
           ) {
             removeCustomIds([row.accessory]);
+          } else if (
+            row.type === ComponentType.Section &&
+            isOverflowMenu(row.accessory)
+          ) {
+            cleanOverflowMenu(row.accessory);
           }
 
           return row;
@@ -342,6 +363,53 @@ export const processQueryData = async (
   return { body: parsed, query };
 };
 
+// Overflow menus are still in preview so discord-api-types doesn't know
+// about them yet, see `OverflowMenuComponentType` in store
+type EditorOverflowMenu = Omit<APIOverflowMenuComponent, "groups"> & {
+  groups: {
+    label?: string;
+    components: (APIMenuActionItemComponent & { _key?: string })[];
+    _key?: string;
+  }[];
+  custom_id?: string;
+  flows?: unknown;
+  _key?: string;
+};
+
+const isOverflowMenu = (component: {
+  type: number;
+}): component is EditorOverflowMenu =>
+  component.type === OverflowMenuComponentType;
+
+/** Remove editor-only data from an overflow menu stored in a backup */
+const cleanOverflowMenu = (menu: EditorOverflowMenu) => {
+  // The menu's custom ID is an editor-only reference, items carry the real one
+  menu.custom_id = undefined;
+  menu.flows = undefined;
+  menu._key = undefined;
+  for (const group of menu.groups) {
+    group._key = undefined;
+    for (const item of group.components) {
+      item._key = undefined;
+      if (item.style === MenuActionItemStyle.Link) {
+        item.custom_id = undefined;
+      }
+    }
+  }
+};
+
+const prefixMenuItemCustomIds = (menu: EditorOverflowMenu, prefix: string) => {
+  for (const group of menu.groups) {
+    for (const item of group.components) {
+      if (!item.custom_id) continue;
+      const customId = `${prefix}${item.custom_id}`;
+      if (customId.length <= 100) {
+        item.custom_id = customId;
+      }
+    }
+  }
+};
+
 export const prefixCustomIds = async (
   components: APIMessageTopLevelComponent[],
   prefix: string,
@@ -353,6 +421,10 @@ export const prefixCustomIds = async (
     switch (topLevel.type) {
       case ComponentType.ActionRow:
         for (const child of topLevel.components) {
+          if (isOverflowMenu(child)) {
+            prefixMenuItemCustomIds(child, prefix);
+            continue;
+          }
           if ("custom_id" in child && (filter ? filter(child) : true)) {
             const customId = `${prefix}${child.custom_id}`;
             if (customId.length <= 100) {
@@ -363,6 +435,10 @@ export const prefixCustomIds = async (
         break;
       case ComponentType.Section: {
         const accessory = topLevel.accessory;
+        if (isOverflowMenu(accessory)) {
+          prefixMenuItemCustomIds(accessory, prefix);
+          break;
+        }
         if ("custom_id" in accessory && (filter ? filter(accessory) : true)) {
           const customId = `${prefix}${accessory.custom_id}`;
           if (customId.length <= 100) {
