@@ -3,6 +3,7 @@ import {
   type APISectionComponent,
   ButtonStyle,
   ComponentType,
+  ThumbnailSize,
 } from "discord-api-types/v10";
 import { useTranslation } from "react-i18next";
 import { twJoin } from "tailwind-merge";
@@ -20,11 +21,43 @@ import { Checkbox } from "../Checkbox";
 import { useError } from "../Error";
 import { FileOrUrlInput } from "../FileOrUrlInput";
 import { CoolIcon } from "../icons/CoolIcon";
+import { selectStyles, SimpleStringSelect } from "../StringSelect";
 import { TextArea } from "../TextArea";
 import { TextInput } from "../TextInput";
 import { getSetEditingComponentProps } from "./ActionRowEditor";
 import { IndividualComponentEditor } from "./ComponentEditor";
 import { TopLevelComponentEditorContainer } from "./TopLevelComponentEditor";
+
+/**
+ * @param size current size
+ * @param responsive whether the responsive version should be returned (convert/leave alone)
+ */
+const convertThumbnailSize = (
+  size: ThumbnailSize,
+  responsive: boolean,
+): ThumbnailSize => {
+  switch (size) {
+    case ThumbnailSize.Large:
+      return responsive ? ThumbnailSize.LargeResponsive : size;
+    case ThumbnailSize.LargeResponsive:
+      return !responsive ? ThumbnailSize.Large : size;
+    case ThumbnailSize.Medium:
+      return responsive ? ThumbnailSize.MediumResponsive : size;
+    case ThumbnailSize.MediumResponsive:
+      return !responsive ? ThumbnailSize.Medium : size;
+    default:
+      return size;
+  }
+};
+
+const thumbnailSizeIsResponsive = (
+  size: ThumbnailSize,
+): size is ThumbnailSize.LargeResponsive | ThumbnailSize.MediumResponsive => {
+  return [
+    ThumbnailSize.LargeResponsive,
+    ThumbnailSize.MediumResponsive,
+  ].includes(size);
+};
 
 export const SectionEditor: React.FC<{
   message: QueryData["messages"][number];
@@ -277,55 +310,25 @@ export const SectionEditor: React.FC<{
                       <div>
                         <SimpleStringSelect
                           t={t}
-                          value={
-                            (accessory.size ??
-                              ThumbnailSize.LargeResponsive) ===
-                            ThumbnailSize.LargeResponsive
-                              ? ThumbnailSize.Large
-                              : accessory.size ===
-                                  ThumbnailSize.MediumResponsive
-                                ? ThumbnailSize.Medium
-                                : accessory.size
-                          }
+                          value={convertThumbnailSize(
+                            accessory.size ?? ThumbnailSize.LargeResponsive,
+                            false,
+                          )}
                           options={[
                             { label: t("large"), value: ThumbnailSize.Large },
                             { label: t("medium"), value: ThumbnailSize.Medium },
                             { label: t("small"), value: ThumbnailSize.Small },
                           ]}
                           onChange={(v) => {
-                            switch (v) {
-                              case ThumbnailSize.Large:
-                                if (
-                                  accessory.size === undefined ||
-                                  accessory.size ===
-                                    ThumbnailSize.LargeResponsive ||
-                                  accessory.size ===
-                                    ThumbnailSize.MediumResponsive
-                                ) {
-                                  accessory.size =
-                                    ThumbnailSize.LargeResponsive;
-                                } else {
-                                  accessory.size = v;
-                                }
-                                break;
-                              case ThumbnailSize.Medium:
-                                if (
-                                  accessory.size === undefined ||
-                                  accessory.size ===
-                                    ThumbnailSize.LargeResponsive ||
-                                  accessory.size ===
-                                    ThumbnailSize.MediumResponsive
-                                ) {
-                                  accessory.size =
-                                    ThumbnailSize.MediumResponsive;
-                                } else {
-                                  accessory.size = v;
-                                }
-                                break;
-                              default:
-                                accessory.size = v;
-                                break;
-                            }
+                            // retain responsive state with our select that only displays non-responsive variants for simplicity
+                            const currentlyResponsive =
+                              thumbnailSizeIsResponsive(
+                                accessory.size ?? ThumbnailSize.LargeResponsive,
+                              );
+                            accessory.size = convertThumbnailSize(
+                              v,
+                              currentlyResponsive,
+                            );
                             setData({ ...data });
                           }}
                         />
@@ -334,39 +337,14 @@ export const SectionEditor: React.FC<{
                       accessory.size < ThumbnailSize.Small ? (
                         <Checkbox
                           label={t("thumbnailResponsiveDescription")}
-                          checked={
-                            accessory.size === undefined ||
-                            accessory.size === ThumbnailSize.LargeResponsive ||
-                            accessory.size === ThumbnailSize.MediumResponsive
-                          }
+                          checked={thumbnailSizeIsResponsive(
+                            accessory.size ?? ThumbnailSize.LargeResponsive,
+                          )}
                           onCheckedChange={(checked) => {
-                            switch (accessory.size) {
-                              case undefined:
-                              case ThumbnailSize.LargeResponsive:
-                                if (!checked) {
-                                  accessory.size = ThumbnailSize.Large;
-                                }
-                                break;
-                              case ThumbnailSize.MediumResponsive:
-                                if (!checked) {
-                                  accessory.size = ThumbnailSize.Medium;
-                                }
-                                break;
-                              case ThumbnailSize.Large:
-                                if (checked) {
-                                  accessory.size =
-                                    ThumbnailSize.LargeResponsive;
-                                }
-                                break;
-                              case ThumbnailSize.Medium:
-                                if (checked) {
-                                  accessory.size =
-                                    ThumbnailSize.MediumResponsive;
-                                }
-                                break;
-                              default:
-                                break;
-                            }
+                            accessory.size = convertThumbnailSize(
+                              accessory.size ?? ThumbnailSize.LargeResponsive,
+                              checked,
+                            );
                             setData({ ...data });
                           }}
                         />
