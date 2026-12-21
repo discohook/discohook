@@ -271,6 +271,108 @@ export const SectionEditor: React.FC<{
                       setData({ ...data });
                     }}
                   />
+                  <div>
+                    <p className={selectStyles.label}>{t("size")}</p>
+                    <div className="flex items-center gap-2">
+                      <div>
+                        <SimpleStringSelect
+                          t={t}
+                          value={
+                            (accessory.size ??
+                              ThumbnailSize.LargeResponsive) ===
+                            ThumbnailSize.LargeResponsive
+                              ? ThumbnailSize.Large
+                              : accessory.size ===
+                                  ThumbnailSize.MediumResponsive
+                                ? ThumbnailSize.Medium
+                                : accessory.size
+                          }
+                          options={[
+                            { label: t("large"), value: ThumbnailSize.Large },
+                            { label: t("medium"), value: ThumbnailSize.Medium },
+                            { label: t("small"), value: ThumbnailSize.Small },
+                          ]}
+                          onChange={(v) => {
+                            switch (v) {
+                              case ThumbnailSize.Large:
+                                if (
+                                  accessory.size === undefined ||
+                                  accessory.size ===
+                                    ThumbnailSize.LargeResponsive ||
+                                  accessory.size ===
+                                    ThumbnailSize.MediumResponsive
+                                ) {
+                                  accessory.size =
+                                    ThumbnailSize.LargeResponsive;
+                                } else {
+                                  accessory.size = v;
+                                }
+                                break;
+                              case ThumbnailSize.Medium:
+                                if (
+                                  accessory.size === undefined ||
+                                  accessory.size ===
+                                    ThumbnailSize.LargeResponsive ||
+                                  accessory.size ===
+                                    ThumbnailSize.MediumResponsive
+                                ) {
+                                  accessory.size =
+                                    ThumbnailSize.MediumResponsive;
+                                } else {
+                                  accessory.size = v;
+                                }
+                                break;
+                              default:
+                                accessory.size = v;
+                                break;
+                            }
+                            setData({ ...data });
+                          }}
+                        />
+                      </div>
+                      {!accessory.size ||
+                      accessory.size < ThumbnailSize.Small ? (
+                        <Checkbox
+                          label={t("thumbnailResponsiveDescription")}
+                          checked={
+                            accessory.size === undefined ||
+                            accessory.size === ThumbnailSize.LargeResponsive ||
+                            accessory.size === ThumbnailSize.MediumResponsive
+                          }
+                          onCheckedChange={(checked) => {
+                            switch (accessory.size) {
+                              case undefined:
+                              case ThumbnailSize.LargeResponsive:
+                                if (!checked) {
+                                  accessory.size = ThumbnailSize.Large;
+                                }
+                                break;
+                              case ThumbnailSize.MediumResponsive:
+                                if (!checked) {
+                                  accessory.size = ThumbnailSize.Medium;
+                                }
+                                break;
+                              case ThumbnailSize.Large:
+                                if (checked) {
+                                  accessory.size =
+                                    ThumbnailSize.LargeResponsive;
+                                }
+                                break;
+                              case ThumbnailSize.Medium:
+                                if (checked) {
+                                  accessory.size =
+                                    ThumbnailSize.MediumResponsive;
+                                }
+                                break;
+                              default:
+                                break;
+                            }
+                            setData({ ...data });
+                          }}
+                        />
+                      ) : null}
+                    </div>
+                  </div>
                 </>
               ) : null}
             </div>
