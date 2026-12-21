@@ -333,22 +333,23 @@ export const SectionEditor: React.FC<{
                           }}
                         />
                       </div>
-                      {!accessory.size ||
-                      accessory.size < ThumbnailSize.Small ? (
-                        <Checkbox
-                          label={t("thumbnailResponsiveDescription")}
-                          checked={thumbnailSizeIsResponsive(
+                      <Checkbox
+                        label={t("thumbnailResponsiveDescription")}
+                        checked={thumbnailSizeIsResponsive(
+                          accessory.size ?? ThumbnailSize.LargeResponsive,
+                        )}
+                        disabled={
+                          accessory.size !== undefined &&
+                          accessory.size >= ThumbnailSize.Small
+                        }
+                        onCheckedChange={(checked) => {
+                          accessory.size = convertThumbnailSize(
                             accessory.size ?? ThumbnailSize.LargeResponsive,
-                          )}
-                          onCheckedChange={(checked) => {
-                            accessory.size = convertThumbnailSize(
-                              accessory.size ?? ThumbnailSize.LargeResponsive,
-                              checked,
-                            );
-                            setData({ ...data });
-                          }}
-                        />
-                      ) : null}
+                            checked,
+                          );
+                          setData({ ...data });
+                        }}
+                      />
                     </div>
                   </div>
                 </>
