@@ -16,7 +16,7 @@
     "db-migrate": "drizzle-kit migrate",
     "db-push": "drizzle-kit push",
     "db-studio": "drizzle-kit studio",
-    "refresh-store": "cd packages/bot && yarn && cd ../site && yarn && cd ../bot-rw && yarn"
+    "refresh-store": "cd packages/bot && yarn && cd ../site && yarn"
   },
   "workspaces": [
     "packages/*"

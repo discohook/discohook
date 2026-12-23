@@ -20,7 +20,7 @@
     "@discordjs/formatters": "^0.6.2",
     "@discordjs/rest": "^2.6.3",
     "dedent-js": "^1.0.1",
-    "discord-api-types": "^0.38.56",
+    "discord-api-types": "^0.38.63",
     "discord-bitflag": "^1.0.3",
     "discord-verify": "^1.2.0",
     "i18next": "^23.11.5",

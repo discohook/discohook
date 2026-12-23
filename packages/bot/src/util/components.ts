@@ -108,6 +108,7 @@ export const getComponentWidth = (component: {
   if ((component.type as number) === OverflowMenuComponentType) return 1;
   switch (component.type) {
     case ComponentType.Button:
+    case ComponentType.OverflowMenu:
       return 1;
     case ComponentType.StringSelect:
     case ComponentType.UserSelect:

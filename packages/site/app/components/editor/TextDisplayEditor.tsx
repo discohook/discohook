@@ -1,4 +1,5 @@
 import {
+  APICollapsibleItem,
   type APIContainerComponent,
   type APISectionAccessoryComponent,
   type APITextDisplayComponent,
@@ -28,7 +29,7 @@ import { TopLevelComponentEditorContainer } from "./TopLevelComponentEditor";
 export const TextDisplayEditor: React.FC<{
   message: QueryData["messages"][number];
   component: APITextDisplayComponent;
-  parent: APIContainerComponent | undefined;
+  parent: APIContainerComponent | APICollapsibleItem | undefined;
   index: number;
   path: ComponentPath;
   data: QueryData;

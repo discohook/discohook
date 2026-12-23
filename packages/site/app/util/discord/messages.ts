@@ -4,21 +4,28 @@ import {
   type APIButtonComponent,
   type APIButtonComponentWithCustomId,
   type APIButtonComponentWithSKUId,
+  type APICollapsibleComponent,
   type APIComponentInContainer,
   type APIContainerComponent,
   type APIEmbedImage,
   type APIEmbedVideo,
+  type APIFileComponent,
   type APIGuild,
+  type APIMediaGalleryComponent,
   type APIMediaGalleryItem,
+  type APIMenuActionItemComponent,
+  type APIMenuActionItemComponentWithCustomId,
   type APIMessage,
   type APIMessageComponent,
   type APISectionComponent,
   type APISelectMenuComponent,
+  type APITextDisplayComponent,
   type APIUnfurledMediaItem,
   ButtonStyle,
   ComponentType,
   EmbedMediaFlags,
   GuildPremiumTier,
+  MenuActionItemStyle,
   MessageFlags,
   UnfurledMediaItemFlags,
 } from "discord-api-types/v10";
@@ -27,6 +34,8 @@ import type {
   APIButtonComponentWithURL,
   APIComponentInMessageActionRow,
   APIMessageTopLevelComponent,
+  APIOverflowMenuComponent,
+  APIOverflowMenuGroup,
 } from "~/types/QueryData";
 import type { QueryDataMessageDataRaw } from "~/types/QueryData-raw";
 import {
@@ -49,16 +58,19 @@ export const isSkuButton = (
   component.style === ButtonStyle.Premium;
 
 export const hasCustomId = (
-  component: APIMessageComponent,
+  component: APIMessageComponent | APIMenuActionItemComponent,
 ): component is APIButtonComponentWithCustomId | APISelectMenuComponent =>
-  (component.type === ComponentType.Button &&
+  ((component.type === ComponentType.Button &&
     !isSkuButton(component) &&
     !isLinkButton(component)) ||
-  component.type === ComponentType.StringSelect ||
-  component.type === ComponentType.RoleSelect ||
-  component.type === ComponentType.UserSelect ||
-  component.type === ComponentType.ChannelSelect ||
-  component.type === ComponentType.MentionableSelect;
+    component.type === ComponentType.StringSelect ||
+    component.type === ComponentType.RoleSelect ||
+    component.type === ComponentType.UserSelect ||
+    component.type === ComponentType.ChannelSelect ||
+    component.type === ComponentType.MentionableSelect ||
+    (component.type === ComponentType.MenuActionItem &&
+      component.style !== MenuActionItemStyle.Link)) &&
+  !!component.custom_id;
 
 export const isActionRow = (
   component: APIMessageTopLevelComponent,
@@ -98,41 +110,51 @@ export const extractInteractiveComponents = (
     ComponentType.RoleSelect,
     ComponentType.StringSelect,
     ComponentType.UserSelect,
-    OverflowMenuComponentType as unknown as ComponentType,
+    ComponentType.MenuActionItem,
   ]) as APIComponentInMessageActionRow[];
 };
 
-// TODO: return type
 export const extractComponentsByType = <T extends ComponentType>(
   components: APIMessageTopLevelComponent[],
   types: T[],
-) => {
+): Extract<APIMessageComponent, { type: T }>[] => {
   const match = (c: { type: ComponentType }) => types.includes(c.type as T);
-  const found = [];
+  const found: APIMessageComponent[] = [];
 
   for (const component of components) {
     if (match(component)) found.push(component);
 
-    if (component.type === ComponentType.Container) {
-      for (const r of component.components) {
-        if (match(r)) found.push(r);
-
-        if (r.type === ComponentType.ActionRow) {
-          found.push(...r.components.filter(match));
-        } else if (r.type === ComponentType.Section && match(r.accessory)) {
-          found.push(r.accessory);
+    switch (component.type) {
+      case ComponentType.Container:
+        found.push(
+          ...(extractComponentsByType(
+            component.components,
+            types,
+          ) as typeof components),
+        );
+        break;
+      case ComponentType.Collapsible:
+        for (const item of component.items) {
+          const ofChildren = extractComponentsByType(
+            item.components,
+            types,
+          ) as typeof components;
+          found.push(...ofChildren);
         }
-      }
-    } else if (component.type === ComponentType.ActionRow) {
-      found.push(...component.components.filter(match));
-    } else if (
-      component.type === ComponentType.Section &&
-      match(component.accessory)
-    ) {
-      found.push(component.accessory);
+        break;
+      case ComponentType.ActionRow:
+        found.push(...component.components.filter(match));
+        break;
+      case ComponentType.Section:
+        if (match(component.accessory)) {
+          found.push(component.accessory);
+        }
+        break;
+      default:
+        break;
     }
   }
-  return found;
+  return found as Extract<APIMessageComponent, { type: T }>[];
 };
 
 export const isComponentsV2 = (message: Pick<APIMessage, "flags">): boolean =>
@@ -142,11 +164,13 @@ export const isStorableComponent = (
   component:
     | APIComponentInMessageActionRow
     | APIMessageTopLevelComponent
-    | APIComponentInContainer,
+    | APIComponentInContainer
+    | APIMenuActionItemComponent,
 ): component is
   | APIButtonComponentWithCustomId
   | APIButtonComponentWithURL
-  | APISelectMenuComponent => {
+  | APISelectMenuComponent
+  | APIMenuActionItemComponentWithCustomId => {
   return (
     [
       ComponentType.StringSelect,
@@ -158,7 +182,9 @@ export const isStorableComponent = (
     // Overflow menus are hidden from our component types for now
     !!asOverflowMenu(component) ||
     (component.type === ComponentType.Button &&
-      component.style !== ButtonStyle.Premium)
+      component.style !== ButtonStyle.Premium) ||
+    (component.type === ComponentType.MenuActionItem &&
+      component.style !== MenuActionItemStyle.Link)
   );
 };
 
@@ -179,6 +205,32 @@ const countOverflowMenuItems = (component: { type: number }): number => {
     }
   }
   return count;
+}
+
+/** copy an OverflowMenu component without its `custom_id`s or `_key`s */
+export const cloneOverflowMenuComponent = (
+  component: APIOverflowMenuComponent,
+): APIOverflowMenuComponent => {
+  const newMenu: APIOverflowMenuComponent = {
+    type: component.type,
+    groups: [],
+  };
+  for (const group of component.groups) {
+    const newGroup: APIOverflowMenuGroup = {
+      label: group.label,
+      components: [],
+    };
+    for (const actionItem of group.components) {
+      const { _key: _, ...item } = actionItem;
+      if (isStorableComponent(item)) {
+        // will re-compute as needed
+        item.custom_id = "";
+      }
+      newGroup.components.push(item);
+    }
+    newMenu.groups.push(newGroup);
+  }
+  return newMenu;
 };
 
 export const getTotalComponentsCount = (
@@ -229,6 +281,7 @@ const embedMediaToUnfurledMediaItem = (
 };
 
 // not in love with this function name
+// TODO: add collapsible? what are we using this for
 /**
  * Returns true if the component may house storable components, either
  * immediately (action row), under another layer of components (container),
@@ -363,6 +416,47 @@ export const convertMessageToComponents = (
   }
 
   return data;
+};
+
+/**
+ *
+ * @param type Type of component
+ * @param seed Whether to seed an empty child that the user is likely to add
+ *  anyway, e.g. a media gallery or collapsible item
+ * @returns
+ */
+export const getBlankComponent = (type: ComponentType, seed = false) => {
+  switch (type) {
+    case ComponentType.TextDisplay: {
+      return { type, content: "" } satisfies APITextDisplayComponent;
+    }
+    case ComponentType.File: {
+      return { type, file: { url: "" } } satisfies APIFileComponent;
+    }
+    case ComponentType.MediaGallery: {
+      return {
+        type,
+        items: seed ? [{ media: { url: "" } }] : [],
+      } satisfies APIMediaGalleryComponent;
+    }
+    case ComponentType.Separator: {
+      return { type };
+    }
+    case ComponentType.ActionRow: {
+      return { type, components: [] };
+    }
+    case ComponentType.Collapsible: {
+      return {
+        type,
+        items: seed ? [{ label: "", components: [] }] : [],
+      } satisfies APICollapsibleComponent;
+    }
+    case ComponentType.Container: {
+      return { type, components: [] } satisfies APIContainerComponent;
+    }
+    default:
+      return null;
+  }
 };
 
 const hexTimestampToDate = (hex: string): Date =>

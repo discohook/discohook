@@ -1252,7 +1252,7 @@ __metadata:
     c8: "npm:^8.0.0"
     chai: "npm:^4.3.7"
     dedent-js: "npm:^1.0.1"
-    discord-api-types: "npm:^0.38.56"
+    discord-api-types: "npm:^0.38.63"
     discord-bitflag: "npm:^1.0.3"
     discord-verify: "npm:^1.2.0"
     dotenv: "npm:^16.0.3"
@@ -1269,17 +1269,17 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"discord-api-types@npm:^0.38.32":
-  version: 0.38.33
-  resolution: "discord-api-types@npm:0.38.33"
-  checksum: 10c0/3a844d1d07ad88c1cb477d9aeb6719627f564f3ee0996ea8c6d2c21b8d2a53b2f9ee6e99884df4b2ec8483fa7a4d6edc2d7d4b0a104e8960f249a5954327158e
-  languageName: node
-  linkType: hard
-
-"discord-api-types@npm:^0.38.33, discord-api-types@npm:^0.38.40, discord-api-types@npm:^0.38.50, discord-api-types@npm:^0.38.56":
+"discord-api-types@npm:^0.38.33, discord-api-types@npm:^0.38.40, discord-api-types@npm:^0.38.50":
   version: 0.38.56
   resolution: "discord-api-types@npm:0.38.56"
   checksum: 10c0/90e3ec1a94f86fb0a4db10ecd0f449b72d5454908e5bba54ef41bd51a77475d0117dd29906de32c537f56567a236413df432d04050cd32ad0a0f01abff034864
+  languageName: node
+  linkType: hard
+
+"discord-api-types@npm:^0.38.63":
+  version: 0.38.63
+  resolution: "discord-api-types@npm:0.38.63"
+  checksum: 10c0/d8a01eebddb0473fd098a4c0c8cd6de25bda70906c495a5d923ef80662cfb5c2def606c717787906d0f1b29548b28a9d831c29776a19d6ed9c296b8b7212b4bb
   languageName: node
   linkType: hard
 
@@ -2912,9 +2912,9 @@ __metadata:
 
 "store@file:../store::locator=discohook-bot%40workspace%3A.":
   version: 0.0.0
-  resolution: "store@file:../store#../store::hash=014d56&locator=discohook-bot%40workspace%3A."
+  resolution: "store@file:../store#../store::hash=f877c3&locator=discohook-bot%40workspace%3A."
   dependencies:
-    discord-api-types: "npm:^0.38.32"
+    discord-api-types: "npm:^0.38.63"
     discord-snowflake: "npm:^2.0.0"
     drizzle-orm: "npm:^0.45.1"
     json-with-bigint: "npm:^3.5.3"
@@ -2922,7 +2922,7 @@ __metadata:
     tif-snowflake: discohook/snowflake
     zod: "npm:^4.1.5"
     zodix: "npm:@coji/zodix@^0.5.0"
-  checksum: 10c0/eba9b69e99523db5e72dd39f222c1fe14572f206eb8b4be33a33c6fff768947c993242590035839d0a5754891b9d0283a7cdfa316821f128f9a705bc0425ab0b
+  checksum: 10c0/394841218b017a74e9d7af5102db3c1989e106f7bca176b0f12d6764abbee62d6eb3b74fc2a09b3ad523e3b1d198b77e293601ea747956e6bae3b45917d84f2a
   languageName: node
   linkType: hard
 

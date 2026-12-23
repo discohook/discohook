@@ -5,10 +5,12 @@ import {
   ZodQueryDataTarget,
 } from "./QueryData";
 
+const ZodQueryDataMessageNoId = ZodQueryDataMessage.omit({ _id: true });
+
 export const ZodDiscohookBackup = z.object({
   id: z.onumber(),
   name: z.string(),
-  messages: ZodQueryDataMessage.array(),
+  messages: ZodQueryDataMessageNoId.array(),
   targets: ZodQueryDataTarget.array().default(() => []),
   schedule: z
     .object({

@@ -1100,7 +1100,7 @@ export const replaceComponentByPath = (
   path: ComponentPath,
   replacement: APIComponentInMessageActionRow | null,
 ) => {
-  // let parent: APIContainerComponent | undefined;
+  // let parent: APIContainerComponent| APICollapsibleItem | undefined;
   let siblings: (
     | APIMessageTopLevelComponent
     | APIComponentInMessageActionRow

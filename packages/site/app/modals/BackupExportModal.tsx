@@ -109,7 +109,7 @@ export const BackupExportModal = (
 
             const response = await fetch(
               `${apiUrl(BRoutes.backups())}?${new URLSearchParams({
-                ids: selectedBackups.join(","),
+                ids: selectedBackups.map((id) => String(id)).join(","),
               })}`,
               { method: "GET" },
             );
@@ -131,7 +131,9 @@ export const BackupExportModal = (
                     backups: backups
                       .filter((b) => selectedBackups.includes(b.id))
                       .map((backup) => {
-                        const data = withData.find((b) => b.id === backup.id);
+                        const data = withData.find(
+                          (b) => String(b.id) === String(backup.id),
+                        );
                         return {
                           // id: backup.id,
                           name: backup.name,

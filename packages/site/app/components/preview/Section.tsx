@@ -1,11 +1,15 @@
-import { type APISectionComponent, ComponentType } from "discord-api-types/v10";
+import {
+  type APISectionComponent,
+  type APIThumbnailComponent,
+  ComponentType,
+} from "discord-api-types/v10";
 import { twJoin } from "tailwind-merge";
 import type { SetImageModalData } from "~/modals/ImageModal";
 import type { APIAttachment } from "~/types/QueryData-raw";
 import type { CacheManager } from "~/util/cache/CacheManager";
-import { asOverflowMenu } from "~/util/overflowMenu";
 import { PreviewButton, PreviewOverflowMenu } from "./ActionRow";
 import { getImageUri } from "./Embed";
+import { PreviewOverflowMenu } from "./OverflowMenu";
 import { PreviewTextDisplay } from "./TextDisplay";
 
 export const PreviewSection: React.FC<{
@@ -14,7 +18,6 @@ export const PreviewSection: React.FC<{
   cache: CacheManager | undefined;
   setImageModalData?: SetImageModalData;
 }> = ({ component, attachments, cache, setImageModalData }) => {
-  const accessoryMenu = asOverflowMenu(component.accessory);
   return (
     <div className="flex flex-col gap-1">
       <div className="flex gap-3 justify-between">
@@ -44,55 +47,61 @@ export const PreviewSection: React.FC<{
           )}
         >
           {component.accessory.type === ComponentType.Thumbnail ? (
-            <div
-              className={twJoin(
-                "[--thumbnail-size:85px] aspect-square rounded-lg overflow-auto",
-                "h-[--thumbnail-size] max-h-[--thumbnail-size] max-w-[--thumbnail-size] w-[--thumbnail-size]",
-              )}
-            >
-              <div className="flex flex-auto [flex-flow:row_nowrap] h-full w-full">
-                <button
-                  type="button"
-                  className="contents"
-                  onClick={() => {
-                    if (
-                      setImageModalData &&
-                      // re-enforce type check, this should never be false
-                      component.accessory.type === ComponentType.Thumbnail
-                    ) {
-                      setImageModalData({
-                        images: [
-                          {
-                            url: getImageUri(
-                              component.accessory.media.url,
-                              attachments,
-                            ),
-                            alt: component.accessory.description ?? undefined,
-                          },
-                        ],
-                        startIndex: 0,
-                      });
-                    }
-                  }}
-                >
-                  <img
-                    className="block max-h-inherit m-auto w-[170px] h-full cursor-pointer object-cover"
-                    src={getImageUri(
-                      component.accessory.media.url,
-                      attachments,
-                    )}
-                    alt=""
-                  />
-                </button>
-              </div>
-            </div>
-          ) : accessoryMenu ? (
-            <PreviewOverflowMenu data={accessoryMenu} />
+            <PreviewThumbnail
+              setImageModalData={setImageModalData}
+              component={component.accessory}
+              attachments={attachments}
+            />
           ) : component.accessory.type === ComponentType.Button ? (
             <PreviewButton data={component.accessory} />
+          ) : component.accessory.type === ComponentType.OverflowMenu ? (
+            <PreviewOverflowMenu data={component.accessory} />
           ) : null}
         </div>
       </div>
     </div>
   );
 };
+
+const PreviewThumbnail = ({
+  setImageModalData,
+  component: thumbnail,
+  attachments,
+}: {
+  setImageModalData: SetImageModalData | undefined;
+  component: APIThumbnailComponent;
+  attachments: APIAttachment[] | undefined;
+}) => (
+  <div
+    className={twJoin(
+      "[--thumbnail-size:85px] aspect-square rounded-lg overflow-auto",
+      "h-[--thumbnail-size] max-h-[--thumbnail-size] max-w-[--thumbnail-size] w-[--thumbnail-size]",
+    )}
+  >
+    <div className="flex flex-auto [flex-flow:row_nowrap] h-full w-full">
+      <button
+        type="button"
+        className="contents"
+        onClick={() => {
+          if (setImageModalData) {
+            setImageModalData({
+              images: [
+                {
+                  url: getImageUri(thumbnail.media.url, attachments),
+                  alt: thumbnail.description ?? undefined,
+                },
+              ],
+              startIndex: 0,
+            });
+          }
+        }}
+      >
+        <img
+          className="block max-h-inherit m-auto w-[170px] h-full cursor-pointer object-cover"
+          src={getImageUri(thumbnail.media.url, attachments)}
+          alt=""
+        />
+      </button>
+    </div>
+  </div>
+);

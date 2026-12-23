@@ -449,8 +449,10 @@
     "12": "Media Gallery",
     "14": "Separator",
     "17": "Container",
+    "24": "Collapsible",
     "25": "Overflow Menu",
-    "26": "Menu Item"
+    "26": "Menu Item",
+    "28": "Color Picker"
   },
   "componentShort": {
     "1": "Row",
@@ -474,7 +476,14 @@
   "separatorLine": "Divider Line",
   "separatorSize": "Size",
   "small": "Small",
+  "medium": "Medium",
   "large": "Large",
+  "size": "Size",
+  "thumbnailResponsiveDescription": "Shrink on small screens",
+  "addCollapsibleItem": "Add Item",
+  "collapsibleItemN": "Item {{n}}",
+  "collapsibleItemDefaultLabel": "New Item",
+  "collapsibleDefaultExpanded": "Default State",
   "fileMissing": "This component references a file that was not found in the files section. To resolve this issue, re-upload the file or remove the component. This is expected when opening links, as files are too large to reliably be shared.",
   "linkButton": "Link Button",
   "addComponentType": "Add $t(componentShort.{{type}})",
@@ -528,7 +537,9 @@
     "13_text": "File {{n}} - {{text}}",
     "14": "Separator {{n}}",
     "17": "Container {{n}}",
-    "17_text": "Container {{n}} - {{text}}"
+    "17_text": "Container {{n}} - {{text}}",
+    "24": "Collapsible Group {{n}}",
+    "24_text": "Collapsible Group {{n}} - {{text}}"
   },
   "addText": "Add Text",
   "emoji": "Emoji",

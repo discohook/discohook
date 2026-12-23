@@ -1,4 +1,5 @@
 import {
+  APICollapsibleItem,
   type APIContainerComponent,
   type APIMediaGalleryComponent,
   ButtonStyle,
@@ -23,7 +24,7 @@ import { TopLevelComponentEditorContainer } from "./TopLevelComponentEditor";
 export const MediaGalleryEditor: React.FC<{
   message: QueryData["messages"][number];
   component: APIMediaGalleryComponent;
-  parent: APIContainerComponent | undefined;
+  parent: APIContainerComponent | APICollapsibleItem | undefined;
   index: number;
   path: ComponentPath;
   data: QueryData;

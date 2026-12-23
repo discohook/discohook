@@ -107,9 +107,9 @@ export const LINK_INDEX_EMBED: LinkQueryData["embed"] = {
     },
     title: "Where am I?",
     description: [
-      "Welcome to the super special Discohook link preview editor! Deluxe members are able to leverage this page to create beautiful embeds that they can use anywhere on Discord. These embeds can even include videos!",
+      "Welcome to the super special Discohook link preview editor! Deluxe members are able to leverage this page to create beautiful embeds or containers that they can use anywhere on Discord. They can even include videos!",
       "",
-      "To save your embed and get posting, type a name in the box on the left, then click Save. Copy your link with the Copy Link button.",
+      "To save your preview and get posting, type a name in the box on the left, then click Save. Copy your link with the Copy Link button.",
     ].join("\n"),
     color: 0x58b9ff,
   },
@@ -125,6 +125,9 @@ export const LINK_INDEX_FAILURE_EMBED: LinkQueryData["embed"] = {
 export const MAX_V1_ROWS = 5;
 export const MAX_ACTION_ROW_WIDTH = 5;
 export const MAX_GALLERY_ITEMS = 10;
+export const MAX_COLLAPSIBLE_ITEMS = 10;
+export const MAX_OVERFLOW_MENU_GROUPS = 8;
+export const MAX_TOTAL_OVERFLOW_MENU_ACTIONS = 8;
 export const MAX_TOTAL_COMPONENTS = 40;
 export const MAX_TOTAL_COMPONENTS_CHARACTERS = 4000;
 

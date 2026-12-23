@@ -4095,7 +4095,7 @@ cron-parser@discohook/cron-parser:
     c8: "npm:^8.0.0"
     chai: "npm:^4.3.7"
     dedent-js: "npm:^1.0.1"
-    discord-api-types: "npm:^0.38.56"
+    discord-api-types: "npm:^0.38.63"
     discord-bitflag: "npm:^1.0.3"
     discord-verify: "npm:^1.2.0"
     dotenv: "npm:^16.0.3"
@@ -4150,7 +4150,7 @@ cron-parser@discohook/cron-parser:
     caniuse-lite: "npm:^1.0.30001706"
     chrono-node: "npm:^2.7.5"
     cron-parser: discohook/cron-parser
-    discord-api-types: "npm:^0.38.55"
+    discord-api-types: "npm:^0.38.63"
     discord-bitflag: "npm:^1.0.3"
     discord-snowflake: "npm:^2.0.0"
     emoji-mart: "npm:^5.5.2"
@@ -4221,17 +4221,17 @@ cron-parser@discohook/cron-parser:
   languageName: node
   linkType: hard
 
-"discord-api-types@npm:^0.38.33, discord-api-types@npm:^0.38.40, discord-api-types@npm:^0.38.50, discord-api-types@npm:^0.38.56":
+"discord-api-types@npm:^0.38.33, discord-api-types@npm:^0.38.40, discord-api-types@npm:^0.38.50":
   version: 0.38.56
   resolution: "discord-api-types@npm:0.38.56"
   checksum: 10c0/90e3ec1a94f86fb0a4db10ecd0f449b72d5454908e5bba54ef41bd51a77475d0117dd29906de32c537f56567a236413df432d04050cd32ad0a0f01abff034864
   languageName: node
   linkType: hard
 
-"discord-api-types@npm:^0.38.55":
-  version: 0.38.55
-  resolution: "discord-api-types@npm:0.38.55"
-  checksum: 10c0/a3e1e1e3f76da4087e9e4abceab943d249d6dd681c60798ff2b38df812b41af00cd86e9aa10d3e2bd2cb558e3d417ac470b3536088bb9ecb07030d9dfbb342d3
+"discord-api-types@npm:^0.38.63":
+  version: 0.38.63
+  resolution: "discord-api-types@npm:0.38.63"
+  checksum: 10c0/d8a01eebddb0473fd098a4c0c8cd6de25bda70906c495a5d923ef80662cfb5c2def606c717787906d0f1b29548b28a9d831c29776a19d6ed9c296b8b7212b4bb
   languageName: node
   linkType: hard
 
@@ -7732,9 +7732,9 @@ remix-auth-discord@discohook/remix-auth-discord:
 
 "store@file:../store::locator=discohook-bot%40workspace%3Apackages%2Fbot":
   version: 0.0.0
-  resolution: "store@file:../store#../store::hash=014d56&locator=discohook-bot%40workspace%3Apackages%2Fbot"
+  resolution: "store@file:../store#../store::hash=f877c3&locator=discohook-bot%40workspace%3Apackages%2Fbot"
   dependencies:
-    discord-api-types: "npm:^0.38.32"
+    discord-api-types: "npm:^0.38.63"
     discord-snowflake: "npm:^2.0.0"
     drizzle-orm: "npm:^0.45.1"
     json-with-bigint: "npm:^3.5.3"
@@ -7742,7 +7742,7 @@ remix-auth-discord@discohook/remix-auth-discord:
     tif-snowflake: discohook/snowflake
     zod: "npm:^4.1.5"
     zodix: "npm:@coji/zodix@^0.5.0"
-  checksum: 10c0/eba9b69e99523db5e72dd39f222c1fe14572f206eb8b4be33a33c6fff768947c993242590035839d0a5754891b9d0283a7cdfa316821f128f9a705bc0425ab0b
+  checksum: 10c0/394841218b017a74e9d7af5102db3c1989e106f7bca176b0f12d6764abbee62d6eb3b74fc2a09b3ad523e3b1d198b77e293601ea747956e6bae3b45917d84f2a
   languageName: node
   linkType: hard
 
@@ -7752,7 +7752,7 @@ remix-auth-discord@discohook/remix-auth-discord:
   dependencies:
     "@discordjs/rest": "npm:^2.5.0"
     "@types/bun": "npm:^1.3.9"
-    discord-api-types: "npm:^0.38.32"
+    discord-api-types: "npm:^0.38.63"
     discord-snowflake: "npm:^2.0.0"
     drizzle-kit: "npm:^0.31.9"
     drizzle-orm: "npm:^0.45.1"

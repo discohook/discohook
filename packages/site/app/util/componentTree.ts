@@ -24,6 +24,7 @@ export const getComponentWidth = (component: {
   if (component.type === OverflowMenuComponentType) return 1;
   switch (component.type) {
     case ComponentType.Button:
+    case ComponentType.OverflowMenu:
       return 1;
     case ComponentType.StringSelect:
     case ComponentType.UserSelect:
@@ -110,18 +111,25 @@ export const moveTopLevelComponentByPath = (
 };
 
 /**
- * prevent containers from being dropped inside of other containers, and other
- * such guards in the future
+ * prevent invalid component nesting, e.g. containers in containers
  */
 export const isTopLevelDropValid = (
   draggedType: APIMessageTopLevelComponent["type"] | undefined,
-  destParentType: ComponentType.Container | undefined,
+  destParentType:
+    | ComponentType.Container
+    | ComponentType.Collapsible
+    | undefined,
 ): boolean => {
   if (draggedType === undefined) return false;
-  return !(
-    draggedType === ComponentType.Container &&
-    destParentType === ComponentType.Container
-  );
+  // containers cannot be at any level other than topmost
+  if (draggedType === ComponentType.Container) {
+    return destParentType === undefined;
+  }
+  // collapsibles can't contain themselves
+  if (draggedType === ComponentType.Collapsible) {
+    return destParentType !== ComponentType.Collapsible;
+  }
+  return true;
 };
 
 /** Resolves an action row by its own path for use as a drop target */

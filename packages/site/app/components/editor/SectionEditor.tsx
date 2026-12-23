@@ -1,8 +1,10 @@
 import {
+  type APICollapsibleItem,
   type APIContainerComponent,
   type APISectionComponent,
   ButtonStyle,
   ComponentType,
+  ThumbnailSize,
 } from "discord-api-types/v10";
 import { useTranslation } from "react-i18next";
 import { twJoin } from "tailwind-merge";
@@ -15,22 +17,53 @@ import type { CacheManager } from "~/util/cache/CacheManager";
 import type { ComponentPath } from "~/util/componentTree";
 import { MAX_TOTAL_COMPONENTS_CHARACTERS } from "~/util/constants";
 import type { DragManager } from "~/util/drag";
-import { asOverflowMenu } from "~/util/overflowMenu";
 import { Button } from "../Button";
 import { Checkbox } from "../Checkbox";
 import { useError } from "../Error";
 import { FileOrUrlInput } from "../FileOrUrlInput";
 import { CoolIcon } from "../icons/CoolIcon";
+import { selectStyles, SimpleStringSelect } from "../StringSelect";
 import { TextArea } from "../TextArea";
 import { TextInput } from "../TextInput";
 import { getSetEditingComponentProps } from "./ActionRowEditor";
 import { IndividualComponentEditor } from "./ComponentEditor";
 import { TopLevelComponentEditorContainer } from "./TopLevelComponentEditor";
 
+/**
+ * @param size current size
+ * @param responsive whether the responsive version should be returned (convert/leave alone)
+ */
+const convertThumbnailSize = (
+  size: ThumbnailSize,
+  responsive: boolean,
+): ThumbnailSize => {
+  switch (size) {
+    case ThumbnailSize.Large:
+      return responsive ? ThumbnailSize.LargeResponsive : size;
+    case ThumbnailSize.LargeResponsive:
+      return !responsive ? ThumbnailSize.Large : size;
+    case ThumbnailSize.Medium:
+      return responsive ? ThumbnailSize.MediumResponsive : size;
+    case ThumbnailSize.MediumResponsive:
+      return !responsive ? ThumbnailSize.Medium : size;
+    default:
+      return size;
+  }
+};
+
+const thumbnailSizeIsResponsive = (
+  size: ThumbnailSize,
+): size is ThumbnailSize.LargeResponsive | ThumbnailSize.MediumResponsive => {
+  return [
+    ThumbnailSize.LargeResponsive,
+    ThumbnailSize.MediumResponsive,
+  ].includes(size);
+};
+
 export const SectionEditor: React.FC<{
   message: QueryData["messages"][number];
   component: APISectionComponent;
-  parent: APIContainerComponent | undefined;
+  parent: APIContainerComponent | APICollapsibleItem | undefined;
   index: number;
   path: ComponentPath;
   data: QueryData;
@@ -66,7 +99,6 @@ export const SectionEditor: React.FC<{
   const [error] = useError(t);
 
   const { accessory } = section;
-  const accessoryMenu = asOverflowMenu(accessory);
   const removeAccessory = () => {
     const siblings = (parent ?? message.data).components;
     if (!siblings) {
@@ -188,17 +220,19 @@ export const SectionEditor: React.FC<{
               <CoolIcon icon="Trash_Full" />
             </button>
           </div>
-          {accessoryMenu ? (
+          {accessory.type === ComponentType.OverflowMenu ? (
+            // TODO: Overflow menus should not use the "pill" editor which opens a modal,
+            // instead their groups & actions should be flattened in the editor and *those*
+            // should open editor modals
             <div>
               <IndividualComponentEditor
-                // Overflow menus are hidden from our component types for now
-                component={accessoryMenu as unknown as APIButtonComponent}
+                component={accessory}
                 index={0}
                 actionsBar={{ up: null, down: null, copy: null, delete: null }}
                 componentFoundBackupsHook={componentFoundBackupsHook}
                 row={{
                   type: ComponentType.ActionRow,
-                  components: [accessoryMenu as unknown as APIButtonComponent],
+                  components: [accessory],
                 }}
                 updateRow={(row) => {
                   if (!row) return;
@@ -210,9 +244,7 @@ export const SectionEditor: React.FC<{
                   setData({ ...data });
                 }}
                 onClick={() => {
-                  accessoryMenu.flows = accessoryMenu.flows ?? {};
-                  const asComponent =
-                    accessoryMenu as unknown as APIButtonComponent;
+                  const asComponent = accessory as APIOverflowMenuComponent;
                   setEditingComponent(
                     getSetEditingComponentProps({
                       component: asComponent,
@@ -319,6 +351,54 @@ export const SectionEditor: React.FC<{
                       setData({ ...data });
                     }}
                   />
+                  <div>
+                    <p className={selectStyles.label}>{t("size")}</p>
+                    <div className="flex items-center gap-2">
+                      <div>
+                        <SimpleStringSelect
+                          t={t}
+                          value={convertThumbnailSize(
+                            accessory.size ?? ThumbnailSize.LargeResponsive,
+                            false,
+                          )}
+                          options={[
+                            { label: t("large"), value: ThumbnailSize.Large },
+                            { label: t("medium"), value: ThumbnailSize.Medium },
+                            { label: t("small"), value: ThumbnailSize.Small },
+                          ]}
+                          onChange={(v) => {
+                            // retain responsive state with our select that only displays non-responsive variants for simplicity
+                            const currentlyResponsive =
+                              thumbnailSizeIsResponsive(
+                                accessory.size ?? ThumbnailSize.LargeResponsive,
+                              );
+                            accessory.size = convertThumbnailSize(
+                              v,
+                              currentlyResponsive,
+                            );
+                            setData({ ...data });
+                          }}
+                        />
+                      </div>
+                      <Checkbox
+                        label={t("thumbnailResponsiveDescription")}
+                        checked={thumbnailSizeIsResponsive(
+                          accessory.size ?? ThumbnailSize.LargeResponsive,
+                        )}
+                        disabled={
+                          accessory.size !== undefined &&
+                          accessory.size >= ThumbnailSize.Small
+                        }
+                        onCheckedChange={(checked) => {
+                          accessory.size = convertThumbnailSize(
+                            accessory.size ?? ThumbnailSize.LargeResponsive,
+                            checked,
+                          );
+                          setData({ ...data });
+                        }}
+                      />
+                    </div>
+                  </div>
                 </>
               ) : null}
             </div>

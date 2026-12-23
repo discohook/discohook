@@ -85,7 +85,10 @@ const generateSeparatorCode = (
   component: APISeparatorComponent,
   _preferences: CodeGeneratorPreferences,
 ): string[] => {
-  const lines = ["ui.Separator(", `    visible=${pybool(component.divider)},`];
+  const lines = [
+    "ui.Separator(",
+    `    visible=${pybool(component.divider ?? true)},`,
+  ];
 
   if (component.spacing !== undefined) {
     lines.push(

@@ -13,6 +13,11 @@ import { Snowflake } from "tif-snowflake";
 import { z } from "zod/v3";
 import { getBucket } from "~/durable/rate-limits.server";
 import { getUser } from "~/session.server";
+import type {
+  APIMenuActionItemComponentWithCustomId,
+  APIMenuActionItemComponentWithURL,
+  APIOverflowMenuComponent,
+} from "~/types/QueryData";
 import { WEBHOOK_TOKEN_RE } from "~/util/constants";
 import {
   extractInteractiveComponents,
@@ -52,10 +57,18 @@ export const getComponentId = (
     | Pick<APIButtonComponentWithURL, "type" | "style" | "url">
     | Pick<APIButtonComponentWithSKUId, "type" | "style" | "sku_id">
     | Pick<APISelectMenuComponent, "type" | "custom_id">
-    | Pick<APIOverflowMenuComponent, "type" | "groups" | "custom_id">,
+    | Pick<
+        APIMenuActionItemComponentWithCustomId,
+        "type" | "style" | "custom_id"
+      >
+    | Pick<APIMenuActionItemComponentWithURL, "type" | "style" | "url">
+    // for type safety in callers, we never use this
+    | Pick<APIOverflowMenuComponent, "type">,
 ) => {
-  if (isOverflowMenu(component)) {
-    return getOverflowMenuId(component);
+  if ("custom_id" in component) {
+    if (/^p_\d+/.test(component.custom_id)) {
+      return BigInt(component.custom_id.replace(/^p_/, ""));
+    }
   }
   if (
     component.type === ComponentType.Button &&
@@ -73,13 +86,8 @@ export const getComponentId = (
         return BigInt(id);
       } catch {}
     }
-    return undefined;
   }
-  if ("sku_id" in component) return undefined;
-
-  // Menu action items are `p_{id}:{key}`
-  const match = component.custom_id?.match(/^p_(\d+)/);
-  return match ? BigInt(match[1]) : undefined;
+  return undefined;
 };
 
 // first second of 2015

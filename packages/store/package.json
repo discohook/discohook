@@ -11,7 +11,7 @@
     "snowflake": "node ./scripts/snowflake.js"
   },
   "dependencies": {
-    "discord-api-types": "^0.38.32",
+    "discord-api-types": "^0.38.63",
     "discord-snowflake": "^2.0.0",
     "drizzle-orm": "^0.45.1",
     "json-with-bigint": "^3.5.3",

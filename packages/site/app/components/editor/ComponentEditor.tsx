@@ -2,7 +2,7 @@ import { isLinkButton } from "discord-api-types/utils/v10";
 import {
   type APIActionRowComponent,
   ButtonStyle,
-  ComponentType,
+  ComponentType
 } from "discord-api-types/v10";
 import { useTranslation } from "react-i18next";
 import { twJoin } from "tailwind-merge";
@@ -14,8 +14,9 @@ import type {
   APIAutoPopulatedSelectMenuComponent,
   APIButtonComponentWithCustomId,
   APIComponentInMessageActionRow,
+  APIMenuActionItemComponentWithCustomId,
   APIStringSelectComponent,
-  QueryData,
+  QueryData
 } from "~/types/QueryData";
 import {
   type ComponentPath,
@@ -24,6 +25,7 @@ import {
   resolveActionRow,
 } from "~/util/componentTree";
 import { MAX_ACTION_ROW_WIDTH } from "~/util/constants";
+import { cloneOverflowMenuComponent } from "~/util/discord";
 import { type DragManager, DragType } from "~/util/drag";
 import { getZodErrorMessage, type SerializeFrom } from "~/util/loader";
 import {
@@ -42,10 +44,16 @@ import { getComponentText, getRowWidth } from "./TopLevelComponentEditor";
  * to change something.
  * You can also do this while logged out.
  */
-export const submitComponent = async (
-  data: APIComponentInMessageActionRow,
+export const submitComponent = async <
+  T extends
+    | APIComponentInMessageActionRow
+    | APIMenuActionItemComponentWithCustomId,
+>(
+  data: T,
   setError?: SetErrorFunction,
-) => {
+): Promise<T | undefined> => {
+  if (data.type === ComponentType.OverflowMenu) return undefined;
+
   const id = getComponentId(data)?.toString();
 
   const perform = (method: string, route: ApiRoute) =>
@@ -78,7 +86,10 @@ export const submitComponent = async (
   const raw = (await response.json()) as SerializeFrom<
     typeof ApiPostComponents
   >;
-  let component: APIComponentInMessageActionRow | undefined;
+  let component:
+    | APIComponentInMessageActionRow
+    | APIMenuActionItemComponentWithCustomId
+    | undefined;
   switch (raw.data.type) {
     case ComponentType.Button: {
       component = {
@@ -122,19 +133,21 @@ export const submitComponent = async (
       };
       break;
     }
-    case OverflowMenuComponentType: {
-      // Overflow menus are hidden from our component types for now
-      component = fromStorableOverflowMenu(
-        raw.data,
-        raw.id,
-      ) as unknown as APIComponentInMessageActionRow;
+    case ComponentType.MenuActionItem: {
+      component = {
+        ...raw.data,
+        custom_id: `p_${raw.id}`,
+      };
+      component.flow = structuredClone(
+        data as APIMenuActionItemComponentWithCustomId,
+      ).flow;
       break;
     }
     default:
       break;
   }
   if (setError) setError(undefined);
-  return component;
+  return component as T;
 };
 
 export const IndividualComponentEditor: React.FC<{
@@ -328,15 +341,21 @@ export const IndividualComponentEditor: React.FC<{
             actionsBar?.copy ??
             (async () => {
               // Don't accidentally save the current component
-              const { custom_id: _, ...withoutId } = component;
-              const copied = await submitComponent({
-                custom_id: "",
-                ...withoutId,
-              });
-              if (copied) {
-                // Should always be non-null
-                row.components.splice(index + 1, 0, copied);
+              if (component.type === ComponentType.OverflowMenu) {
+                const newMenu = cloneOverflowMenuComponent(component);
+                row.components.splice(index + 1, 0, newMenu);
                 updateRow(row);
+              } else {
+                const { custom_id: _, _key: __, ...withoutId } = component;
+                const copied = await submitComponent({
+                  custom_id: "",
+                  ...withoutId,
+                });
+                if (copied) {
+                  // Should always be non-null
+                  row.components.splice(index + 1, 0, copied);
+                  updateRow(row);
+                }
               }
             })
           }

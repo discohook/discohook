@@ -1,4 +1,10 @@
-import { ButtonStyle, ComponentType } from "discord-api-types/v10";
+import {
+  ButtonStyle,
+  ComponentType,
+  MenuActionItemStyle,
+} from "discord-api-types/v10";
+import { data as json } from "react-router";
+import z from "zod/v3";
 import { parseQuery } from "zodix";
 import { getUserId } from "~/session.server";
 import {
@@ -9,7 +15,10 @@ import {
   inArray,
   type DraftComponent,
 } from "~/store.server";
-import { ZodAPIMessageActionRowComponent } from "~/types/components";
+import {
+  ZodAPIMenuActionItemComponent,
+  ZodAPIMessageActionRowComponent,
+} from "~/types/components";
 import type { ActionArgs, LoaderArgs } from "~/util/loader";
 import { asOverflowMenu, toStorableOverflowMenu } from "~/util/overflowMenu";
 import { snowflakeAsString, zxParseJson } from "~/util/zod";
@@ -68,7 +77,27 @@ export const loader = async ({ request, context }: LoaderArgs) => {
 };
 
 export const action = async ({ request, context }: ActionArgs) => {
-  const component = await zxParseJson(request, ZodAPIMessageActionRowComponent);
+  const component = await zxParseJson(
+    request,
+    z.union([ZodAPIMessageActionRowComponent, ZodAPIMenuActionItemComponent]),
+  );
+  if (component.type === ComponentType.OverflowMenu) {
+    throw json(
+      { message: "Top-level overflow menus cannot be submitted; submit items instead" },
+      { status: 400 },
+    );
+  }
+  if (
+    component.type === ComponentType.MenuActionItem &&
+    (!("custom_id" in component) ||
+      component.style === MenuActionItemStyle.Link)
+  ) {
+    throw json(
+      { message: "Non-interactive menu action items cannot be submitted here" },
+      { status: 400 },
+    );
+  }
+
   const userId = await getUserId(request, context);
 
   const db = getDb(context.env.HYPERDRIVE);
@@ -79,7 +108,8 @@ export const action = async ({ request, context }: ActionArgs) => {
       .values({
         type: component.type,
         data: ((): DraftComponent => {
-          const { custom_id: _, ...c } = component;
+          // @ts-expect-error
+          const { custom_id: _, _key: __, ...c } = component;
           switch (c.type) {
             case ComponentType.Button: {
               if (
@@ -88,6 +118,9 @@ export const action = async ({ request, context }: ActionArgs) => {
               ) {
                 return c;
               }
+              return { ...c, flow: c.flow ?? { actions: [] } };
+            }
+            case ComponentType.MenuActionItem: {
               return { ...c, flow: c.flow ?? { actions: [] } };
             }
             case ComponentType.StringSelect: {

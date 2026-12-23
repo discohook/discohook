@@ -2,18 +2,16 @@ import {
   ButtonStyle,
   ChannelType,
   ComponentType,
+  MenuActionItemStyle,
   SelectMenuDefaultValueType,
 } from "discord-api-types/v10";
 import { z } from "zod/v3";
 import {
-  type APIOverflowMenuComponent,
-  OverflowMenuComponentType,
-} from "~/util/overflowMenu";
-import {
+  ZodAPICollapsibleComponentRaw,
   ZodAPIContainerComponentRaw,
   ZodAPIFileComponentRaw,
   ZodAPIMediaGalleryComponentRaw,
-  ZodAPIOverflowMenuComponentRaw,
+  ZodAPIMenuActionItemComponentWithURLRaw,
   ZodAPISectionComponentRaw,
   ZodAPISeparatorComponentRaw,
   ZodAPITextDisplayComponentRaw,
@@ -27,6 +25,9 @@ import type {
   APIChannelSelectComponent,
   APIComponentInMessageActionRow,
   APIMentionableSelectComponent,
+  APIMenuActionItemComponentWithCustomId,
+  APIOverflowMenuComponent,
+  APIOverflowMenuGroup,
   APIRoleSelectComponent,
   APIStringSelectComponent,
   APIUserSelectComponent,
@@ -100,6 +101,47 @@ export const ZodAPIButtonComponent = z.discriminatedUnion("style", [
   ZodAPIButtonComponentWithURL,
   ZodAPIButtonComponentWithSkuId,
 ]);
+
+export const ZodAPIMenuActionItemComponentWithCustomIdBase = z.object({
+  type: z.literal(ComponentType.MenuActionItem),
+  label: z.string(),
+  emoji: ZodPartialEmoji.optional(),
+  custom_id: z.string(),
+  disabled: z.oboolean(),
+  description: z.ostring(),
+  flow: ZodDraftFlow.optional(),
+}) satisfies z.ZodType<Omit<APIMenuActionItemComponentWithCustomId, "style">>;
+
+export const ZodAPIMenuActionItemComponentWithURL =
+  ZodAPIMenuActionItemComponentWithURLRaw;
+
+export const ZodAPIMenuActionItemComponentWithCustomIdDefault = z
+  .object({ style: z.literal(MenuActionItemStyle.Default) })
+  .merge(
+    ZodAPIMenuActionItemComponentWithCustomIdBase,
+  ) satisfies z.ZodType<APIMenuActionItemComponentWithCustomId>;
+
+export const ZodAPIMenuActionItemComponentWithCustomIdDanger = z
+  .object({ style: z.literal(MenuActionItemStyle.Danger) })
+  .merge(
+    ZodAPIMenuActionItemComponentWithCustomIdBase,
+  ) satisfies z.ZodType<APIMenuActionItemComponentWithCustomId>;
+
+export const ZodAPIMenuActionItemComponent = z.discriminatedUnion("style", [
+  ZodAPIMenuActionItemComponentWithCustomIdDefault,
+  ZodAPIMenuActionItemComponentWithCustomIdDanger,
+  ZodAPIMenuActionItemComponentWithURL,
+]);
+
+export const ZodAPIOverflowMenuGroup = z.object({
+  label: z.string().optional(),
+  components: ZodAPIMenuActionItemComponent.array(),
+}) satisfies z.ZodType<APIOverflowMenuGroup>;
+
+export const ZodAPIOverflowMenuComponent = z.object({
+  type: z.literal(ComponentType.OverflowMenu),
+  groups: ZodAPIOverflowMenuGroup.array(),
+}) satisfies z.ZodType<APIOverflowMenuComponent>;
 
 export const ZodAPIStringSelectMenuComponent = z.object({
   type: z.literal(ComponentType.StringSelect),
@@ -239,7 +281,7 @@ export const ZodAPIMessageActionRowComponent = z
       z.literal(ComponentType.RoleSelect),
       z.literal(ComponentType.StringSelect),
       z.literal(ComponentType.UserSelect),
-      z.literal(OverflowMenuComponentType),
+      z.literal(ComponentType.OverflowMenu),
     ]),
   })
   .passthrough()
@@ -248,7 +290,6 @@ export const ZodAPIMessageActionRowComponent = z
   // doesn't support nesting them.
   .superRefine((val, ctx) => {
     const schema = getActionRowChildSchema(val.type);
-
     const parsed = schema.safeParse(val);
     if (!parsed.success) {
       parsed.error.issues.forEach(ctx.addIssue);
@@ -257,7 +298,6 @@ export const ZodAPIMessageActionRowComponent = z
   })
   .transform((val) => {
     const schema = getActionRowChildSchema(val.type);
-
     const parsed = schema.parse(val);
     return parsed;
   }) as unknown as z.ZodType<APIComponentInMessageActionRow>;
@@ -275,4 +315,5 @@ export const ZodAPITopLevelComponent = z.union([
   ZodAPISectionComponentRaw,
   ZodAPISeparatorComponentRaw,
   ZodAPITextDisplayComponentRaw,
+  ZodAPICollapsibleComponentRaw,
 ]);
