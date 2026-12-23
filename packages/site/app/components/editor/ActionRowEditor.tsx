@@ -1,5 +1,6 @@
 import {
   type APIActionRowComponent,
+  APICollapsibleItem,
   type APIContainerComponent,
   ButtonStyle,
   ComponentType,
@@ -61,9 +62,9 @@ export const getSetEditingComponentProps = ({
     submit: async (newComponent, setError) => {
       const withId = { ...newComponent };
       if (
-        withId.custom_id &&
         withId.type === ComponentType.Button &&
-        withId.style === ButtonStyle.Link
+        withId.style === ButtonStyle.Link &&
+        withId.custom_id
       ) {
         try {
           const url = new URL(withId.url);
@@ -100,7 +101,7 @@ export const getSetEditingComponentProps = ({
 export const ActionRowEditor: React.FC<{
   message: QueryData["messages"][number];
   component: APIActionRowComponent<APIComponentInMessageActionRow>;
-  parent: APIContainerComponent | undefined;
+  parent: APIContainerComponent | APICollapsibleItem | undefined;
   index: number;
   path: ComponentPath;
   data: QueryData;

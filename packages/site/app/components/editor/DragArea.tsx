@@ -39,7 +39,10 @@ export const DragArea = ({
 export const TopLevelDropSlot: React.FC<{
   drag: DragManager | undefined;
   dropKey: string;
-  destParentType: ComponentType.Container | undefined;
+  destParentType:
+    | ComponentType.Container
+    | ComponentType.Collapsible
+    | undefined;
   onDrop: (isAfter: boolean) => void;
   children: React.ReactNode;
 }> = ({ drag, dropKey, destParentType, onDrop, children }) => {
@@ -72,7 +75,10 @@ export const TopLevelDropSlot: React.FC<{
 export const TopLevelEmptyDropSlot: React.FC<{
   drag: DragManager | undefined;
   dropKey: string;
-  destParentType: ComponentType.Container | undefined;
+  destParentType:
+    | ComponentType.Container
+    | ComponentType.Collapsible
+    | undefined;
   onDrop: () => void;
 }> = ({ drag, dropKey, destParentType, onDrop }) => {
   const valid = isTopLevelDropValid(

@@ -6,6 +6,7 @@ import type {
   ChannelFlags,
   ChannelType,
   ComponentType,
+  MenuActionItemStyle,
   MessageFlags,
   OverwriteType,
   RESTPostAPIChannelMessageJSONBody,
@@ -49,6 +50,16 @@ export interface StorableButtonWithSkuId {
   style: ButtonStyle.Premium;
   sku_id: string;
   disabled?: boolean;
+}
+
+export interface StorableMenuActionItemWithCustomIdResolved {
+  type: ComponentType.MenuActionItem;
+  style: MenuActionItemStyle.Default | MenuActionItemStyle.Danger;
+  label: string;
+  emoji?: APIMessageComponentEmoji;
+  disabled?: boolean;
+  description?: string;
+  flow: DraftFlow;
 }
 
 export interface StorableStringSelect {
@@ -111,7 +122,8 @@ export type DraftComponent =
   | StorableButtonWithUrl
   | StorableButtonWithSkuId
   | StorableStringSelectResolved
-  | StorableAutopopulatedSelectResolved;
+  | StorableAutopopulatedSelectResolved
+  | StorableMenuActionItemWithCustomIdResolved;
 
 export type Flow = typeof flows.$inferSelect & {
   actions: DBFlowAction[];

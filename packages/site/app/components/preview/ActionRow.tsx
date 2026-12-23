@@ -24,6 +24,7 @@ import { RoleShield } from "../icons/role";
 import { Twemoji } from "../icons/Twemoji";
 import { channelIcons } from "./Markdown";
 import { AuthorType } from "./Message.client";
+import { PreviewOverflowMenu } from "./OverflowMenu";
 
 type PreviewComponent<T extends APIComponentInMessageActionRow> = React.FC<{
   data: T;
@@ -290,6 +291,8 @@ export const GenericPreviewComponentInActionRow: PreviewComponent<
     case ComponentType.MentionableSelect:
     case ComponentType.ChannelSelect:
       return <PreviewSelect {...props} data={props.data} />;
+    case ComponentType.OverflowMenu:
+      return <PreviewOverflowMenu {...props} data={props.data} />;
     default:
       return <></>;
   }

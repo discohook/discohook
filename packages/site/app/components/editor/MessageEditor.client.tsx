@@ -32,7 +32,7 @@ import { type DraftFile, getQdMessageId } from "~/routes/_index";
 import type { TFunction } from "~/types/i18next";
 import {
   type QueryData,
-  WithKey,
+  type WithKey,
   ZodQueryDataMessage,
 } from "~/types/QueryData";
 import { type APIAttachment, TargetType } from "~/types/QueryData-raw";
@@ -49,6 +49,7 @@ import {
   cascadeFileNameChangeComponents,
   cascadeFileNameChangeEmbeds,
   extractComponentsByType,
+  getBlankComponent,
   isComponentsV2,
   onlyActionRows,
 } from "~/util/discord";
@@ -2081,64 +2082,21 @@ const ComponentMessageEditor: React.FC<MessageEditorChildProps> = ({
                   value: ComponentType.Separator,
                 },
                 {
+                  label: t("component.24"),
+                  icon: "Chevron_Right",
+                  value: ComponentType.Collapsible,
+                },
+                {
                   label: t("component.1"),
                   icon: "Rows",
                   value: ComponentType.ActionRow,
                 },
               ]}
               onValueChange={(value) => {
-                switch (value) {
-                  case ComponentType.TextDisplay: {
-                    message.data.components = [
-                      ...components,
-                      { type: ComponentType.TextDisplay, content: "" },
-                    ];
-                    setData({ ...data });
-                    break;
-                  }
-                  case ComponentType.Container: {
-                    message.data.components = [
-                      ...components,
-                      { type: ComponentType.Container, components: [] },
-                    ];
-                    setData({ ...data });
-                    break;
-                  }
-                  case ComponentType.File: {
-                    message.data.components = [
-                      ...components,
-                      { type: ComponentType.File, file: { url: "" } },
-                    ];
-                    setData({ ...data });
-                    break;
-                  }
-                  case ComponentType.MediaGallery: {
-                    message.data.components = [
-                      ...components,
-                      { type: ComponentType.MediaGallery, items: [] },
-                    ];
-                    setData({ ...data });
-                    break;
-                  }
-                  case ComponentType.Separator: {
-                    message.data.components = [
-                      ...components,
-                      { type: ComponentType.Separator },
-                    ];
-                    setData({ ...data });
-                    break;
-                  }
-                  case ComponentType.ActionRow: {
-                    message.data.components = [
-                      ...components,
-                      { type: ComponentType.ActionRow, components: [] },
-                    ];
-                    setData({ ...data });
-                    break;
-                  }
-                  default:
-                    break;
-                }
+                const child = getBlankComponent(value, true);
+                if (!child) return;
+                message.data.components = [...components, child];
+                setData({ ...data });
               }}
             >
               {t("add")}

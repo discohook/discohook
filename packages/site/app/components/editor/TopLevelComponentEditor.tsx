@@ -2,6 +2,8 @@ import { Collapsible } from "@base-ui/react/collapsible";
 import {
   ButtonStyle,
   ComponentType,
+  type APICollapsibleItem,
+  type APIComponentInCollapsibleItem,
   type APIComponentInContainer,
   type APIContainerComponent,
   type APIMessageComponent,
@@ -126,7 +128,7 @@ export interface TopLevelComponentEditorContainerProps {
   t: TFunction;
   message: QueryData["messages"][number];
   component: APIMessageTopLevelComponent;
-  parent: APIContainerComponent | undefined;
+  parent: APIContainerComponent | APICollapsibleItem | undefined;
   index: number;
   path: ComponentPath;
   data: QueryData;
@@ -202,7 +204,7 @@ export const TopLevelComponentEditorContainerSummary = ({
   t: TFunction;
   message: QueryData["messages"][number];
   component: APIMessageTopLevelComponent;
-  parent: APIContainerComponent | undefined;
+  parent: APIContainerComponent | APICollapsibleItem | undefined;
   index: number;
   path: ComponentPath;
   setData: React.Dispatch<QueryData>;
@@ -258,7 +260,10 @@ export const TopLevelComponentEditorContainerSummary = ({
       ?.map((c) => 1 + ("components" in c ? c.components.length : 0))
       .reduce((a, b) => a + b, 0) ?? 0;
 
-  const siblings: APIMessageTopLevelComponent[] | APIComponentInContainer[] =
+  const siblings:
+    | APIMessageTopLevelComponent[]
+    | APIComponentInContainer[]
+    | APIComponentInCollapsibleItem[] =
     (parent ?? message.data).components ?? [];
   // Count up by type rather than just indicate position in the array
   const num =

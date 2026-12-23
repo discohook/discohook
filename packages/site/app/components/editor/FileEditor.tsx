@@ -1,4 +1,5 @@
 import {
+  APICollapsibleItem,
   type APIContainerComponent,
   type APIFileComponent,
   ButtonStyle,
@@ -26,7 +27,7 @@ import { TopLevelComponentEditorContainer } from "./TopLevelComponentEditor";
 export const FileEditor: React.FC<{
   message: QueryData["messages"][number];
   component: APIFileComponent;
-  parent: APIContainerComponent | undefined;
+  parent: APIContainerComponent | APICollapsibleItem | undefined;
   index: number;
   path: ComponentPath;
   data: QueryData;
@@ -176,7 +177,7 @@ export const FileEditor: React.FC<{
 export const FileEditorDud: React.FC<{
   message: QueryData["messages"][number];
   component: APIFileComponent;
-  parent: APIContainerComponent | undefined;
+  parent: APIContainerComponent | APICollapsibleItem | undefined;
   index: number;
   path: ComponentPath;
   data: QueryData;

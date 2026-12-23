@@ -1,4 +1,5 @@
 import {
+  APICollapsibleItem,
   type APIContainerComponent,
   type APISeparatorComponent,
   SeparatorSpacingSize,
@@ -15,7 +16,7 @@ import { TopLevelComponentEditorContainer } from "./TopLevelComponentEditor";
 export const SeparatorEditor: React.FC<{
   message: QueryData["messages"][number];
   component: APISeparatorComponent;
-  parent: APIContainerComponent | undefined;
+  parent: APIContainerComponent | APICollapsibleItem | undefined;
   index: number;
   path: ComponentPath;
   data: QueryData;

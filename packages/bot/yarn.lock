@@ -2912,7 +2912,7 @@ __metadata:
 
 "store@file:../store::locator=discohook-bot%40workspace%3A.":
   version: 0.0.0
-  resolution: "store@file:../store#../store::hash=433d3f&locator=discohook-bot%40workspace%3A."
+  resolution: "store@file:../store#../store::hash=f877c3&locator=discohook-bot%40workspace%3A."
   dependencies:
     discord-api-types: "npm:^0.38.63"
     discord-snowflake: "npm:^2.0.0"
@@ -2922,7 +2922,7 @@ __metadata:
     tif-snowflake: discohook/snowflake
     zod: "npm:^4.1.5"
     zodix: "npm:@coji/zodix@^0.5.0"
-  checksum: 10c0/f31030a196f12d4a659723a46f548a3f2dc56564320f37ee1149e328cb3399c3db9f0611e4e614642a265dedc5e1fdce6c2d4588073a1209cf87369fa7eaf304
+  checksum: 10c0/394841218b017a74e9d7af5102db3c1989e106f7bca176b0f12d6764abbee62d6eb3b74fc2a09b3ad523e3b1d198b77e293601ea747956e6bae3b45917d84f2a
   languageName: node
   linkType: hard
 

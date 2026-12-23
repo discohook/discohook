@@ -75,6 +75,9 @@ export interface APIButtonComponentWithCustomId
   _key?: string;
 }
 
+// we're basically just going to treat these like weirdly-heavily-nested
+// buttons, because thankfully they also use a 1:1 relationship between
+// custom_id and executable flow
 export interface APIMenuActionItemComponentWithCustomId
   extends _APIMenuActionItemComponentWithCustomId {
   flow?: DraftFlow;
@@ -270,6 +273,7 @@ export const LinkEmbedComponentType = z.union([
   z.literal(ComponentType.Thumbnail),
   z.literal(ComponentType.MediaGallery),
   z.literal(ComponentType.Separator),
+  z.literal(ComponentType.Collapsible),
 ]);
 
 export const linkEmbedComponentTypes = [
@@ -280,6 +284,7 @@ export const linkEmbedComponentTypes = [
   ComponentType.Thumbnail,
   ComponentType.MediaGallery,
   ComponentType.Separator,
+  ComponentType.Collapsible,
 ];
 
 export type LinkEmbedComponentType = z.infer<typeof LinkEmbedComponentType>;
