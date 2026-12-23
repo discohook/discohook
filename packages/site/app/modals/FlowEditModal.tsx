@@ -68,6 +68,7 @@ import {
 } from "../components/StringSelect";
 import { TextInput } from "../components/TextInput";
 import { Modal, type ModalProps } from "./Modal";
+import type { OverflowMenuComponentType } from "~/util/overflowMenu";
 
 type FlowWithPartials = DraftFlow & {
   actions: (Partial<FlowAction> & Pick<FlowAction, "type">)[];
@@ -408,7 +409,8 @@ type FlowParentContext =
       | ComponentType.UserSelect
       | ComponentType.RoleSelect
       | ComponentType.MentionableSelect
-      | ComponentType.ChannelSelect}`
+      | ComponentType.ChannelSelect
+      | OverflowMenuComponentType}`
   | `trigger.${TriggerEvent}`;
 
 const FlowCheckActionsEditor: React.FC<{

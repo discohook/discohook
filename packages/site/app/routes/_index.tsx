@@ -133,6 +133,7 @@ import type {
   ComponentFoundBackupStateAction,
 } from "../api/v1/components.$id.backups";
 import { buildStorableComponent } from "./edit.component.$id";
+import { getOverflowMenuId, isOverflowMenu } from "~/util/overflowMenu";
 
 export const loader = async ({ request, context }: LoaderArgs) => {
   const userId = await getUserId(request, context);
@@ -208,6 +209,12 @@ export const loadMessageComponents = async (
     data.messages.flatMap((m) =>
       extractInteractiveComponents(m.data.components ?? [])
         .map((c) => {
+          if (isOverflowMenu(c)) {
+            // Menus only have custom IDs on their items when they come from
+            // Discord, so we can't rely on `custom_id` here
+            const id = getOverflowMenuId(c);
+            return id === undefined ? undefined : [String(id), c];
+          }
           if (!!c.custom_id && /^p_\d+/.test(c.custom_id)) {
             return [c.custom_id.replace(/^p_/, ""), c];
           }

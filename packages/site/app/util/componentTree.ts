@@ -8,6 +8,7 @@ import type {
   APIMessageTopLevelComponent,
 } from "~/types/QueryData";
 import { MAX_ACTION_ROW_WIDTH } from "~/util/constants";
+import { OverflowMenuComponentType } from "~/util/overflowMenu";
 
 /**
  * I think i touched on this more in bot/, but basically this is just a list of
@@ -17,8 +18,10 @@ import { MAX_ACTION_ROW_WIDTH } from "~/util/constants";
 export type ComponentPath = readonly number[];
 
 export const getComponentWidth = (component: {
-  type: ComponentType;
+  type: ComponentType | OverflowMenuComponentType;
 }): number => {
+  // Rows can hold up to 5 buttons and overflow menus combined
+  if (component.type === OverflowMenuComponentType) return 1;
   switch (component.type) {
     case ComponentType.Button:
     case ComponentType.OverflowMenu:

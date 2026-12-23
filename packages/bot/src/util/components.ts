@@ -32,7 +32,11 @@ import {
   MessageFlags,
 } from "discord-api-types/v10";
 import { MessageFlagsBitField } from "discord-bitflag";
-import { type DraftComponent, generateId } from "store";
+import {
+  type DraftComponent,
+  generateId,
+  OverflowMenuComponentType,
+} from "store";
 import type { MinimumKVComponentState } from "../components.js";
 import type { Env } from "../types/env.js";
 import { MAX_TOTAL_COMPONENTS } from "./constants.js";
@@ -100,6 +104,8 @@ export const storeComponents = async <
 export const getComponentWidth = (component: {
   type: ComponentType;
 }): number => {
+  // Rows can hold up to 5 buttons and overflow menus combined
+  if ((component.type as number) === OverflowMenuComponentType) return 1;
   switch (component.type) {
     case ComponentType.Button:
     case ComponentType.OverflowMenu:
@@ -199,10 +205,17 @@ export const getComponentId = (
   }
   if ("sku_id" in component) return undefined;
 
-  return /^p_\d+/.test(component.custom_id)
-    ? BigInt(component.custom_id.replace(/^p_/, ""))
-    : undefined;
+  // Overflow menu items are `p_{id}:{key}`
+  const match = component.custom_id.match(/^p_(\d+)/);
+  return match ? BigInt(match[1]) : undefined;
 };
+
+/**
+ * Get the key of a clicked overflow menu item from its custom ID, which is
+ * `p_{component id}:{key}`. The key is what the item's flow is stored under.
+ */
+export const getMenuItemKey = (customId: string): string | undefined =>
+  customId.match(/^p_\d+:(.+)$/)?.[1];
 
 export const isActionRow = (
   component: APIMessageTopLevelComponent,

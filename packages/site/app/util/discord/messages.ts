@@ -39,6 +39,11 @@ import type {
 } from "~/types/QueryData";
 import type { QueryDataMessageDataRaw } from "~/types/QueryData-raw";
 import {
+  asOverflowMenu,
+  getMenuItems,
+  OverflowMenuComponentType,
+} from "../overflowMenu";
+import {
   MAX_FILE_SIZE_DEFAULT,
   MAX_FILE_SIZE_TIER_2,
   MAX_FILE_SIZE_TIER_3,
@@ -174,12 +179,33 @@ export const isStorableComponent = (
       ComponentType.RoleSelect,
       ComponentType.UserSelect,
     ].includes(component.type) ||
+    // Overflow menus are hidden from our component types for now
+    !!asOverflowMenu(component) ||
     (component.type === ComponentType.Button &&
       component.style !== ButtonStyle.Premium) ||
     (component.type === ComponentType.MenuActionItem &&
       component.style !== MenuActionItemStyle.Link)
   );
 };
+
+/**
+ * Overflow menu items count toward the total component limit, but they are
+ * nested deeper than we otherwise count, so they get counted separately.
+ */
+const countOverflowMenuItems = (component: { type: number }): number => {
+  const menu = asOverflowMenu(component);
+  if (menu) return getMenuItems(menu).length;
+  let count = 0;
+  if ("accessory" in component && component.accessory) {
+    count += countOverflowMenuItems(component.accessory as { type: number });
+  }
+  if ("components" in component && Array.isArray(component.components)) {
+    for (const child of component.components) {
+      count += countOverflowMenuItems(child);
+    }
+  }
+  return count;
+}
 
 /** copy an OverflowMenu component without its `custom_id`s or `_key`s */
 export const cloneOverflowMenuComponent = (
@@ -211,7 +237,12 @@ export const getTotalComponentsCount = (
   components: APIMessageTopLevelComponent[],
 ): number =>
   components
-    ?.map((c) => 1 + ("components" in c ? c.components.length : 0))
+    ?.map(
+      (c) =>
+        1 +
+        ("components" in c ? c.components.length : 0) +
+        countOverflowMenuItems(c),
+    )
     .reduce((a, b) => a + b, 0) ?? 0;
 
 export const getRemainingComponentsCount = (

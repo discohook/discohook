@@ -220,8 +220,53 @@ export const SectionEditor: React.FC<{
               <CoolIcon icon="Trash_Full" />
             </button>
           </div>
-          {accessory.type === ComponentType.Button ||
-          accessory.type === ComponentType.OverflowMenu ? (
+          {accessory.type === ComponentType.OverflowMenu ? (
+            // TODO: Overflow menus should not use the "pill" editor which opens a modal,
+            // instead their groups & actions should be flattened in the editor and *those*
+            // should open editor modals
+            <div>
+              <IndividualComponentEditor
+                component={accessory}
+                index={0}
+                actionsBar={{ up: null, down: null, copy: null, delete: null }}
+                componentFoundBackupsHook={componentFoundBackupsHook}
+                row={{
+                  type: ComponentType.ActionRow,
+                  components: [accessory],
+                }}
+                updateRow={(row) => {
+                  if (!row) return;
+
+                  const component = row.components[0];
+                  section.accessory = {
+                    ...component,
+                  } as unknown as typeof section.accessory;
+                  setData({ ...data });
+                }}
+                onClick={() => {
+                  const asComponent = accessory as APIOverflowMenuComponent;
+                  setEditingComponent(
+                    getSetEditingComponentProps({
+                      component: asComponent,
+                      row: {
+                        type: ComponentType.ActionRow,
+                        components: [asComponent],
+                      },
+                      componentIndex: 0,
+                      data,
+                      setData,
+                      setEditingComponent,
+                      setComponent(component) {
+                        section.accessory =
+                          component as unknown as typeof section.accessory;
+                        setData({ ...data });
+                      },
+                    }),
+                  );
+                }}
+              />
+            </div>
+          ) : accessory.type === ComponentType.Button ? (
             <div>
               <IndividualComponentEditor
                 component={accessory}
@@ -240,54 +285,30 @@ export const SectionEditor: React.FC<{
                   setData({ ...data });
                 }}
                 onClick={() => {
-                  if (accessory.type === ComponentType.Button) {
-                    const button = accessory as APIButtonComponent;
-                    if (
-                      button.style !== ButtonStyle.Link &&
-                      button.style !== ButtonStyle.Premium
-                    ) {
-                      button.flow = button.flow ?? { actions: [] };
-                    }
-                    setEditingComponent(
-                      getSetEditingComponentProps({
-                        component: button,
-                        row: {
-                          type: ComponentType.ActionRow,
-                          components: [button],
-                        },
-                        componentIndex: 0,
-                        data,
-                        setData,
-                        setEditingComponent,
-                        setComponent(component) {
-                          section.accessory = component as APIButtonComponent;
-                          setData({ ...data });
-                        },
-                      }),
-                    );
-                  } else if (accessory.type === ComponentType.OverflowMenu) {
-                    // TODO: overflow menu editor should not open anything on click, instead
-                    // showing its groups & options, which themselves can be edited, because
-                    // there is nothing useful to edit at the menu level.
-                    // const menu = accessory as APIOverflowMenuComponent;
-                    // setEditingComponent(
-                    //   getSetEditingComponentProps({
-                    //     component: menu,
-                    //     row: {
-                    //       type: ComponentType.ActionRow,
-                    //       components: [menu],
-                    //     },
-                    //     componentIndex: 0,
-                    //     data,
-                    //     setData,
-                    //     setEditingComponent,
-                    //     setComponent(component) {
-                    //       section.accessory = component as APIButtonComponent;
-                    //       setData({ ...data });
-                    //     },
-                    //   }),
-                    // );
+                  const button = accessory as APIButtonComponent;
+                  if (
+                    button.style !== ButtonStyle.Link &&
+                    button.style !== ButtonStyle.Premium
+                  ) {
+                    button.flow = button.flow ?? { actions: [] };
                   }
+                  setEditingComponent(
+                    getSetEditingComponentProps({
+                      component: button,
+                      row: {
+                        type: ComponentType.ActionRow,
+                        components: [button],
+                      },
+                      componentIndex: 0,
+                      data,
+                      setData,
+                      setEditingComponent,
+                      setComponent(component) {
+                        section.accessory = component as APIButtonComponent;
+                        setData({ ...data });
+                      },
+                    }),
+                  );
                 }}
               />
             </div>

@@ -451,6 +451,7 @@
     "17": "Container",
     "24": "Collapsible",
     "25": "Overflow Menu",
+    "26": "Menu Item",
     "28": "Color Picker"
   },
   "componentShort": {
@@ -463,7 +464,8 @@
     "7": "Select",
     "8": "Select",
     "11": "Thumbnail",
-    "25": "Menu"
+    "25": "Menu",
+    "26": "Item"
   },
   "accessory": "Accessory",
   "addAccessory": "Add Accessory",
@@ -735,6 +737,25 @@
   "random": "Random",
   "messageActionGuideNote": "Confused? Check out <0>recipes - message buttons</0>.",
   "autoArchiveDuration": "Auto Archive Duration",
+  "overflowMenuEmpty": "Overflow menus must contain at least one item",
+  "overflowMenuItemLabelEmpty": "Overflow menu items must have a label",
+  "overflowMenuItemUrlEmpty": "Link items in an overflow menu must have a URL",
+  "overflowMenu": {
+    "groupN": "Group {{n}}",
+    "groupN_text": "Group {{n}} - {{text}}",
+    "itemN": "Item {{n}}",
+    "itemN_text": "Item {{n}} - {{text}}",
+    "groupLabel": "Group Label",
+    "groupLabelPlaceholder": "Shown above this group's items",
+    "addGroup": "Add Group",
+    "addItem": "Add Item",
+    "limits": "Up to {{groups}} groups and {{items}} items in total. Each item that isn't a link has its own flow.",
+    "itemStyle": {
+      "1": "Default",
+      "2": "Danger",
+      "3": "Link"
+    }
+  },
   "rowEmpty": "Must contain at least one component (button/select)",
   "labelEmpty": "Must have a label or emoji, or both",
   "urlEmpty": "Link button must have a URL",

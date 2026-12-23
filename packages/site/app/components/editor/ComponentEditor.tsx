@@ -28,6 +28,10 @@ import { MAX_ACTION_ROW_WIDTH } from "~/util/constants";
 import { cloneOverflowMenuComponent } from "~/util/discord";
 import { type DragManager, DragType } from "~/util/drag";
 import { getZodErrorMessage, type SerializeFrom } from "~/util/loader";
+import {
+  fromStorableOverflowMenu,
+  OverflowMenuComponentType,
+} from "~/util/overflowMenu";
 import { usePointerDragSource } from "~/util/usePointerDrag";
 import type { SetErrorFunction } from "../Error";
 import { CoolIcon, type CoolIconsGlyph } from "../icons/CoolIcon";
@@ -267,6 +271,7 @@ export const IndividualComponentEditor: React.FC<{
                       [ComponentType.RoleSelect]: "Tag",
                       [ComponentType.MentionableSelect]: "Mention",
                       [ComponentType.ChannelSelect]: "Chat",
+                      [OverflowMenuComponentType]: "More_Horizontal",
                     } as Record<(typeof component)["type"], CoolIconsGlyph>
                   )[component.type]
                 }

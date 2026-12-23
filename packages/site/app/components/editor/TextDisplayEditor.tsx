@@ -12,6 +12,14 @@ import type { CacheManager } from "~/util/cache/CacheManager";
 import type { ComponentPath } from "~/util/componentTree";
 import { MAX_TOTAL_COMPONENTS_CHARACTERS } from "~/util/constants";
 import type { DragManager } from "~/util/drag";
+import {
+  type APIOverflowMenuComponent,
+  isOverflowMenu,
+  MenuActionItemComponentType,
+  MenuActionItemStyle,
+  newMenuItemKey,
+  OverflowMenuComponentType,
+} from "~/util/overflowMenu";
 import { ButtonSelect } from "../ButtonSelect";
 import { useError } from "../Error";
 import { TextArea } from "../TextArea";
@@ -78,7 +86,7 @@ export const TextDisplayEditor: React.FC<{
         </div>
         <div>
           <p className="text-sm font-medium cursor-default">{t("accessory")}</p>
-          <ButtonSelect<"button" | "linkButton" | "thumbnail">
+          <ButtonSelect<"button" | "linkButton" | "thumbnail" | "overflowMenu">
             options={[
               ...(interactiveComponents
                 ? [
@@ -86,6 +94,11 @@ export const TextDisplayEditor: React.FC<{
                       label: t("component.2"),
                       icon: "Mouse",
                       value: "button",
+                    } as const,
+                    {
+                      label: t(`component.${OverflowMenuComponentType}`),
+                      icon: "More_Horizontal",
+                      value: "overflowMenu",
                     } as const,
                   ]
                 : []),
@@ -109,7 +122,10 @@ export const TextDisplayEditor: React.FC<{
                 );
                 return;
               }
-              let accessory: APISectionAccessoryComponent | undefined;
+              let accessory:
+                | APISectionAccessoryComponent
+                | APIOverflowMenuComponent
+                | undefined;
               switch (value) {
                 case "button":
                   accessory = {
@@ -131,33 +147,61 @@ export const TextDisplayEditor: React.FC<{
                     media: { url: "" },
                   };
                   break;
+                case "overflowMenu":
+                  accessory = {
+                    type: OverflowMenuComponentType,
+                    groups: [
+                      {
+                        components: [
+                          {
+                            type: MenuActionItemComponentType,
+                            style: MenuActionItemStyle.Default,
+                            label: t("overflowMenu.itemN", {
+                              replace: { n: 1 },
+                            }),
+                            custom_id: newMenuItemKey(),
+                          },
+                        ],
+                      },
+                    ],
+                    flows: {},
+                  };
+                  break;
                 default:
                   break;
               }
 
               const setAccessory = (
-                accessory: APISectionAccessoryComponent & { _state?: string },
+                accessory: (
+                  | APISectionAccessoryComponent
+                  | APIOverflowMenuComponent
+                ) & { _state?: string },
               ) => {
                 parentChildren.splice(i, 1, {
                   type: ComponentType.Section,
                   components: [component],
-                  accessory,
+                  // Overflow menus are hidden from our component types for now
+                  accessory: accessory as APISectionAccessoryComponent,
                 });
                 setData({ ...data });
               };
 
               if (accessory) {
                 if (
-                  accessory.type === ComponentType.Button &&
+                  (isOverflowMenu(accessory) ||
+                    accessory.type === ComponentType.Button) &&
                   interactiveComponents
                 ) {
                   // loading indicator
                   setAccessory({ ...accessory, _state: "submitting" });
 
                   const accessoryComponent = (await submitComponent(
-                    accessory,
+                    accessory as APIButtonComponent,
                     setError,
-                  )) as APIButtonComponent | undefined;
+                  )) as
+                    | APIButtonComponent
+                    | APIOverflowMenuComponent
+                    | undefined;
                   if (accessoryComponent) {
                     // setError callback should reasonably handle else state
                     setAccessory(accessoryComponent);

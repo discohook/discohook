@@ -36,6 +36,7 @@ import {
   getDb,
   launchComponentKV,
   makeSnowflake,
+  OverflowMenuComponentType,
   type StorableButtonWithUrl,
   upsertDiscordUser,
   webhooks,
@@ -684,6 +685,12 @@ const getComponentEditModal = (
     )
     .setTitle("Edit Component");
 
+  if (component.data.type === OverflowMenuComponentType) {
+    // Not listed by `getComponentsAsOptions`, so this shouldn't happen
+    throw Error("Overflow menus can only be edited on the Discohook site.");
+  }
+  const disabled = !!component.data.disabled;
+
   switch (component.data.type) {
     case ComponentType.Button:
       if (component.data.style === ButtonStyle.Premium) {
@@ -754,12 +761,12 @@ const getComponentEditModal = (
                   .setLabel("True")
                   .setValue("true")
                   .setDescription("The button will not be clickable.")
-                  .setDefault(!!component.data.disabled),
+                  .setDefault(disabled),
                 new StringSelectMenuOptionBuilder()
                   .setLabel("False")
                   .setValue("false")
                   .setDescription("The button will be clickable")
-                  .setDefault(!component.data.disabled),
+                  .setDefault(!disabled),
               ]),
           ),
       );
@@ -793,12 +800,12 @@ const getComponentEditModal = (
                   .setLabel("True")
                   .setValue("true")
                   .setDescription("The select will not be usable.")
-                  .setDefault(!!component.data.disabled),
+                  .setDefault(disabled),
                 new StringSelectMenuOptionBuilder()
                   .setLabel("False")
                   .setValue("false")
                   .setDescription("The select will be usable")
-                  .setDefault(!component.data.disabled),
+                  .setDefault(!disabled),
               ]),
           ),
       );
@@ -1080,6 +1087,13 @@ export const editComponentFlowModalCallback: ModalCallback = async (ctx) => {
   }
 
   const { data } = component;
+  if (data.type === OverflowMenuComponentType) {
+    // Not listed by `getComponentsAsOptions`, so this shouldn't happen
+    return ctx.reply({
+      content: "Overflow menus can only be edited on the Discohook site.",
+      ephemeral: true,
+    });
+  }
   switch (data.type) {
     case ComponentType.Button:
       if (data.style === ButtonStyle.Premium) {

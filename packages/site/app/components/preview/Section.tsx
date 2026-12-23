@@ -7,7 +7,7 @@ import { twJoin } from "tailwind-merge";
 import type { SetImageModalData } from "~/modals/ImageModal";
 import type { APIAttachment } from "~/types/QueryData-raw";
 import type { CacheManager } from "~/util/cache/CacheManager";
-import { PreviewButton } from "./ActionRow";
+import { PreviewButton, PreviewOverflowMenu } from "./ActionRow";
 import { getImageUri } from "./Embed";
 import { PreviewOverflowMenu } from "./OverflowMenu";
 import { PreviewTextDisplay } from "./TextDisplay";

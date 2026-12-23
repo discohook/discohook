@@ -19,6 +19,12 @@ import {
 } from "~/util/componentTree";
 import { MAX_TOTAL_COMPONENTS, MAX_V1_ROWS } from "~/util/constants";
 import { isComponentsV2 } from "~/util/discord";
+import {
+  type APIOverflowMenuComponent,
+  asOverflowMenu,
+  getMenuItems,
+  isLinkMenuItem,
+} from "~/util/overflowMenu";
 import { DragType, type DragManager } from "~/util/drag";
 import { randomString } from "~/util/text";
 import { usePointerDragSource } from "~/util/usePointerDrag";
@@ -39,10 +45,34 @@ const stripProtocol = (uri: string) => {
   }
 };
 
+export const getOverflowMenuErrors = (
+  menu: APIOverflowMenuComponent,
+): string[] => {
+  const errors = new Set<string>();
+  const items = getMenuItems(menu);
+  if (items.length === 0) {
+    errors.add("overflowMenuEmpty");
+  }
+  for (const item of items) {
+    if (!item.label) errors.add("overflowMenuItemLabelEmpty");
+    if (isLinkMenuItem(item) && !item.url) {
+      errors.add("overflowMenuItemUrlEmpty");
+    }
+  }
+  return [...errors];
+};
+
 /** Attempt to find an appropriate preview string for a given message component */
 export const getComponentText = (
   component: APIMessageComponent,
 ): string | undefined => {
+  const menu = asOverflowMenu(component);
+  if (menu) {
+    const labels = getMenuItems(menu)
+      .map((item) => item.label || item.emoji?.name)
+      .filter(Boolean);
+    return labels.length === 0 ? undefined : labels.join(", ");
+  }
   switch (component.type) {
     case ComponentType.Button:
       return component.style !== ButtonStyle.Premium
@@ -89,6 +119,10 @@ export const getComponentErrors = (
       if (component.components.length === 0) {
         errors.push("rowEmpty");
       }
+      for (const child of component.components) {
+        const menu = asOverflowMenu(child);
+        if (menu) errors.push(...getOverflowMenuErrors(menu));
+      }
       // if (component.components.length > 5) {
       //   errors.push("Cannot contain more than five components")
       // }
@@ -110,6 +144,11 @@ export const getComponentErrors = (
         errors.push("optionsEmpty");
       }
       break;
+    case ComponentType.Section: {
+      const menu = asOverflowMenu(component.accessory);
+      if (menu) errors.push(...getOverflowMenuErrors(menu));
+      break;
+    }
     case ComponentType.File:
       if (files && component.file.url) {
         const file = resolveAttachmentUri(component.file.url, files, true);

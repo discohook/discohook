@@ -2,6 +2,11 @@ import { type APIButtonComponent, ComponentType } from "discord-api-types/v10";
 import type { TFunction } from "~/types/i18next";
 import type { APIMessageTopLevelComponent, WithKey } from "~/types/QueryData";
 import { hasCustomId } from "./discord";
+import {
+  type APIOverflowMenuComponent,
+  asOverflowMenu,
+  toDiscordOverflowMenu,
+} from "./overflowMenu";
 
 export const copyText = (text: string) => {
   const input = document.createElement("textarea");
@@ -86,6 +91,26 @@ export const stripKey = <T extends { _key?: string }>(
   return rest as T;
 };
 
+/**
+ * Overflow menus have nested editor state. With `removeCustomId` (when
+ * sending to Discord), this also removes the menu's editor-only custom ID and
+ * flows, and makes sure its items have fully qualified custom IDs.
+ */
+const stripOverflowMenuKeys = (
+  menu: APIOverflowMenuComponent,
+  options?: { removeCustomId?: boolean },
+): APIOverflowMenuComponent => {
+  if (options?.removeCustomId) return toDiscordOverflowMenu(menu);
+  const { _key, ...rest } = menu;
+  return {
+    ...rest,
+    groups: rest.groups.map(({ _key: _, ...group }) => ({
+      ...group,
+      components: group.components.map(({ _key: __, ...item }) => item),
+    })),
+  };
+};
+
 export const stripComponentKeys = <T extends APIMessageTopLevelComponent>(
   components: T[],
   options?: { removeCustomId?: boolean },
@@ -102,16 +127,28 @@ export const stripComponentKeys = <T extends APIMessageTopLevelComponent>(
       case ComponentType.ActionRow:
         return {
           ...stripped,
-          components: stripped.components.map((c) => stripKey(c, options)),
+          components: stripped.components.map((c) => {
+            const menu = asOverflowMenu(c);
+            return menu
+              ? (stripOverflowMenuKeys(menu, options) as unknown as typeof c)
+              : stripKey(c, options);
+          }),
         } as T;
-      case ComponentType.Section:
+      case ComponentType.Section: {
+        const menu = asOverflowMenu(stripped.accessory);
         return {
           ...stripped,
-          accessory: stripKey(
-            stripped.accessory as WithKey<typeof stripped.accessory>,
-            options,
-          ),
+          accessory: menu
+            ? (stripOverflowMenuKeys(
+                menu,
+                options,
+              ) as unknown as typeof stripped.accessory)
+            : stripKey(
+                stripped.accessory as WithKey<typeof stripped.accessory>,
+                options,
+              ),
         };
+      }
       default:
         return stripped;
     }

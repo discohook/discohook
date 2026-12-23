@@ -109,6 +109,71 @@ export type StorableAutopopulatedSelectResolved = Omit<
   flow: DraftFlow;
 };
 
+/**
+ * Overflow menus are still in preview, so the version of discord-api-types
+ * that we use doesn't know about them yet. Once it does, these can be swapped
+ * for `ComponentType.OverflowMenu` and `ComponentType.MenuActionItem`.
+ */
+export const OverflowMenuComponentType = 25 as const;
+export type OverflowMenuComponentType = typeof OverflowMenuComponentType;
+
+export const MenuActionItemComponentType = 26 as const;
+export type MenuActionItemComponentType = typeof MenuActionItemComponentType;
+
+// Plain object rather than an enum so that the copies of this in `store` and
+// `site` are interchangeable
+export const MenuActionItemStyle = {
+  /** A standard action */
+  Default: 1,
+  /** An action with irreversible consequences */
+  Danger: 2,
+  /** Navigates to a URL */
+  Link: 3,
+} as const;
+export type MenuActionItemStyle =
+  (typeof MenuActionItemStyle)[keyof typeof MenuActionItemStyle];
+
+export interface APIMenuActionItemComponent {
+  type: MenuActionItemComponentType;
+  id?: number;
+  /**
+   * Required for non-link items. When sent to Discord this is always
+   * `p_{component id}:{key}` so that the bot can resolve both the stored
+   * component and which of its items was clicked.
+   */
+  custom_id?: string;
+  label: string;
+  style?: MenuActionItemStyle;
+  description?: string;
+  /** Required for link items */
+  url?: string;
+  emoji?: APIMessageComponentEmoji;
+  disabled?: boolean;
+}
+
+export interface APIOverflowMenuGroup {
+  /** Shown as a header above the group's items */
+  label?: string;
+  components: APIMenuActionItemComponent[];
+}
+
+export interface APIOverflowMenuComponent {
+  type: OverflowMenuComponentType;
+  id?: number;
+  groups: APIOverflowMenuGroup[];
+}
+
+export interface StorableOverflowMenuResolved {
+  type: OverflowMenuComponentType;
+  /**
+   * Items here keep only their key as `custom_id` (no `p_{id}:` prefix) since
+   * the component ID is already known from the row.
+   */
+  groups: APIOverflowMenuGroup[];
+  /** Keyed by item key, like string select flows are keyed by option value */
+  flows: Record<string, DraftFlow>;
+}
+
 /** @deprecated draft components (with rich flow data) are now stored directly in the database - 1/2026 */
 export type StorableComponent =
   | StorableButtonWithCustomId

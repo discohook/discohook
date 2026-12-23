@@ -17,6 +17,13 @@ import type {
   ResolvableAPIRole,
 } from "~/util/cache/CacheManager";
 import { cdn, cdnImgAttributes } from "~/util/discord";
+import {
+  type APIMenuActionItemComponent,
+  type APIOverflowMenuComponent,
+  asOverflowMenu,
+  isLinkMenuItem,
+  MenuActionItemStyle,
+} from "~/util/overflowMenu";
 import { getUserAvatar } from "~/util/users";
 import { Button } from "../Button";
 import { CoolIcon } from "../icons/CoolIcon";
@@ -26,7 +33,7 @@ import { channelIcons } from "./Markdown";
 import { AuthorType } from "./Message.client";
 import { PreviewOverflowMenu } from "./OverflowMenu";
 
-type PreviewComponent<T extends APIComponentInMessageActionRow> = React.FC<{
+type PreviewComponent<T> = React.FC<{
   data: T;
   onClick?: React.ButtonHTMLAttributes<HTMLButtonElement>["onClick"];
   authorType?: AuthorType;
@@ -279,9 +286,153 @@ export const PreviewSelect: PreviewComponent<APISelectMenuComponent> = ({
   );
 };
 
+const PreviewMenuItemEmoji: React.FC<{
+  emoji: NonNullable<APIMenuActionItemComponent["emoji"]>;
+}> = ({ emoji }) =>
+  emoji.id ? (
+    <img
+      src={cdn.emoji(emoji.id, emoji.animated ? "gif" : "webp")}
+      className="size-[18px] shrink-0 object-contain"
+      alt={emoji.name}
+    />
+  ) : emoji.name ? (
+    <Twemoji
+      emoji={emoji.name}
+      className="size-[18px] shrink-0 align-middle"
+      spanClassName="contents"
+    />
+  ) : null;
+
+const PreviewMenuItem: React.FC<{ item: APIMenuActionItemComponent }> = ({
+  item,
+}) => {
+  const isLink = isLinkMenuItem(item);
+  const isDanger = item.style === MenuActionItemStyle.Danger;
+  const content = (
+    <div
+      className={twJoin(
+        "flex items-center gap-2 rounded px-2 py-1.5 w-full text-start",
+        item.disabled
+          ? "opacity-50 cursor-not-allowed"
+          : isDanger
+            ? "cursor-pointer text-[#d22d39] dark:text-[#f57976] hover:bg-[#d22d39] hover:text-white dark:hover:text-white"
+            : "cursor-pointer hover:bg-[#97979f29] dark:hover:bg-[#97979f1f]",
+      )}
+    >
+      {item.emoji ? <PreviewMenuItemEmoji emoji={item.emoji} /> : null}
+      <div className="min-w-0 grow">
+        <p className="truncate text-sm font-medium leading-[18px]">
+          {item.label}
+        </p>
+        {item.description ? (
+          <p
+            className={twJoin(
+              "truncate text-xs leading-4",
+              isDanger ? "opacity-80" : "text-[#5c5e66] dark:text-[#949ba4]",
+            )}
+          >
+            {item.description}
+          </p>
+        ) : null}
+      </div>
+      {isLink ? (
+        <CoolIcon icon="External_Link" className="shrink-0 text-base" />
+      ) : null}
+    </div>
+  );
+
+  return isLink && item.url && !item.disabled ? (
+    <a href={item.url} target="_blank" rel="noreferrer" className="contents">
+      {content}
+    </a>
+  ) : (
+    content
+  );
+};
+
+export const PreviewOverflowMenu: PreviewComponent<
+  APIOverflowMenuComponent
+> = ({ data, onClick, authorType }) => {
+  const nonSendable = authorType
+    ? authorType < AuthorType.ActionableWebhook
+    : undefined;
+  const groups = data.groups.filter((g) => g.components.length !== 0);
+
+  return (
+    <Popover.Root>
+      <Popover.Trigger
+        onClick={(e) => {
+          if (onClick) {
+            e.preventBaseUIHandler();
+            onClick(e);
+          }
+        }}
+        render={
+          // Not using <Button/> because the trigger needs a ref
+          <button
+            type="button"
+            data-type={data.type}
+            aria-label="More"
+            className={twJoin(
+              "flex items-center justify-center h-8 px-2.5 rounded-lg border transition shrink-0",
+              // Secondary button colors, see <Button/>
+              "bg-[#97979f29] hover:bg-[#97979f47] dark:bg-[#97979f1f] hover:dark:bg-[#97979f33] active:bg-[#83838b14] active:dark:bg-[#50505a4d] text-[#0c0c0e] dark:text-[#ebebed] border-[#97979f33] dark:border-[#97979f0a]",
+              nonSendable ? "hidden" : undefined,
+            )}
+          />
+        }
+      >
+        <CoolIcon icon="More_Horizontal" className="text-xl block" />
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Positioner
+          sideOffset={4}
+          side="bottom"
+          align="start"
+          className="z-[35]"
+        >
+          <Popover.Popup
+            className={twJoin(
+              "box-border rounded-lg p-1.5 w-56 overflow-y-auto max-h-80",
+              "bg-white dark:bg-[#28282d] border border-[#e3e5e8] dark:border-[#97979f1f] shadow-lg",
+            )}
+          >
+            {groups.map((group, gi) => (
+              <div
+                key={`preview-overflow-group-${gi}`}
+                className={twJoin(
+                  gi === 0
+                    ? undefined
+                    : "mt-1 pt-1 border-t border-[#97979f33] dark:border-[#97979f1f]",
+                )}
+              >
+                {group.label ? (
+                  <p className="px-2 pt-1 pb-0.5 text-xs font-semibold uppercase text-[#5c5e66] dark:text-[#949ba4] truncate">
+                    {group.label}
+                  </p>
+                ) : null}
+                {group.components.map((item, ii) => (
+                  <PreviewMenuItem
+                    key={`preview-overflow-item-${gi}-${ii}`}
+                    item={item}
+                  />
+                ))}
+              </div>
+            ))}
+          </Popover.Popup>
+        </Popover.Positioner>
+      </Popover.Portal>
+    </Popover.Root>
+  );
+};
+
 export const GenericPreviewComponentInActionRow: PreviewComponent<
   APIComponentInMessageActionRow
 > = (props) => {
+  const menu = asOverflowMenu(props.data);
+  if (menu) {
+    return <PreviewOverflowMenu {...props} data={menu} />;
+  }
   switch (props.data.type) {
     case ComponentType.Button:
       return <PreviewButton {...props} data={props.data} />;
@@ -305,7 +456,12 @@ export const PreviewActionRow: React.FC<{
 }> = ({ component: row, authorType, cache }) => {
   const { t } = useTranslation();
   const isAllLinkButtons = !row.components
-    .map((c) => c.type === ComponentType.Button && c.style === ButtonStyle.Link)
+    .map(
+      (c) =>
+        !asOverflowMenu(c) &&
+        c.type === ComponentType.Button &&
+        c.style === ButtonStyle.Link,
+    )
     .includes(false);
 
   return (
