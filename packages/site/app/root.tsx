@@ -88,6 +88,14 @@ export const meta: MetaFunction = () => {
       type: "image/x-icon",
       href: "/favicon.ico",
     },
+    // Home screen name and icon when installed (see public/manifest.json).
+    // Also here instead of `links` so server pages can swap in their own.
+    { name: "apple-mobile-web-app-title", content: "Discohook" },
+    {
+      tagName: "link",
+      rel: "apple-touch-icon",
+      href: "/apple-touch-icon.png",
+    },
   ];
 };
 
