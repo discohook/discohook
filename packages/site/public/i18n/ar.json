@@ -393,7 +393,9 @@
         "13_text": "الملف {{n}} - {{text}}",
         "17": "الحاوية {{n}}",
         "17_text": "الحاوية {{n}} - {{text}}",
-        "14": "فاصل {{n}}"
+        "14": "فاصل {{n}}",
+        "24": "مجموعة قابلة للطي {{n}}",
+        "24_text": "مجموعة قابلة للطي {{n}} - {{text}}"
     },
     "appSecretUsageNote": "لتسجيل أوامر للبوت, يجب ان تضع الرمز السري \"Secret\" للبوت او الرمز المميز \"Token\". اذا وضعت الرمز المميز \"Token\", لا تحتاج ان تضع الرمز السري \"Secret\".",
     "appClearSecret": "ازالة الرمز السري Secret",
@@ -423,7 +425,10 @@
         "14": "فاصل",
         "17": "الحاوية",
         "11": "الصورة المُصغرة",
-        "10": "نَص"
+        "10": "نَص",
+        "24": "قابل للطي",
+        "25": "قائمة الزيادات",
+        "28": "اختيار الألوان"
     },
     "messageN": "رسالة {{n}}",
     "messageNText": "رسالة {{n}} - {{text}}",
@@ -514,7 +519,8 @@
         "6": "اختيار",
         "7": "اختيار",
         "8": "اختيار",
-        "11": "الصورة المُصغرة"
+        "11": "الصورة المُصغرة",
+        "25": "قائمة"
     },
     "editingComponentFromUser": "تعديل $t(component.{{type}}, lowercase) من",
     "emojiPickerCustom": {
@@ -968,5 +974,12 @@
     "defaultButtonsRemoveBot": "الحل: إزالة رابط دعوة البوت",
     "unsupportedWebhookProxy": "لا يوجد دعم لهذا المضيف.",
     "invalidWebhookProxyConfiguration": "لم يتم تهيئة هذا المضيف بشكل صحيح.",
-    "proxyDisclaimer": "سيتم إرسال رسالتك إلى {{platform}}, و هي غير مشغلة من قبل ديسكوهوك او ديسكورد."
+    "proxyDisclaimer": "سيتم إرسال رسالتك إلى {{platform}}, و هي غير مشغلة من قبل ديسكوهوك او ديسكورد.",
+    "medium": "وسط",
+    "size": "حجم",
+    "thumbnailResponsiveDescription": "تقليص الحجم على الشاشات الصغيرة",
+    "addCollapsibleItem": "اضافة غرض",
+    "collapsibleItemN": "غرض {{n}}",
+    "collapsibleItemDefaultLabel": "غرض جديد",
+    "collapsibleDefaultExpanded": "الحالة الافتراضية"
 }
